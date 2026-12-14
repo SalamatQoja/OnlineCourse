@@ -1,0 +1,7 @@
+{% extends "onlinecourse/teacher/layout.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block teacher_content %}
+{% include "onlinecourse/includes/attempt_answers.html" %}
+{% endblock %}

@@ -1,0 +1,138 @@
+{% load static %}
+<div class="review-list-page">
+    <main style="width: 98%;margin: 0 auto">
+        <div class="quiz-results-stats">
+            <div class="qp-stat-review"><b style="color: green;font-size: 1.5em"> {{ stats.total }}</b><span
+                    style="color: #676666"> отзывов</span></div>
+            <div class="qp-stat-grade"><b style="color: green;font-size: 1.5em">{{ stats.avg }}</b><span> средняя оценка</span></div>
+            <div class="qp-stat-waiting"><b style="color: green;font-size: 1.5em">{{ stats.unanswered  }}</b><span> без ответа учителя</span>
+            </div>
+            {% if role == 'admin' %}
+            <div class="qp-stat-negativ"><b>{{ stats.flagged }}</b><span>жалоб</span></div>
+            {% endif %}
+        </div>
+        <header class="lesson-list-title">
+            <img src="{% static 'images/result-logo.png' %}" width="24" height="22" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em">{{ title }}</h2>
+        </header>
+
+        <form method="get" class="rv-filters">
+            <select name="course">
+                <option value="">Все курсы</option>
+                {% for c in courses %}
+                <option value="{{ c.pk }}"
+                        {% if selected.course == c.pk|stringformat:"s" %} selected
+                {% endif %}> {{ c.course_name }}
+                </option>
+                {% endfor %}
+            </select>
+
+            {% if role == 'admin' %}
+            <select name="status">
+                <option value="">Все статусы</option>
+                {% for value, label in status_choices %}
+                <option value="{{ value }}" {% if selected.status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+
+            <select name="rating">
+                <option value="">Любая оценка</option>
+                <option value="5" {% if selected.rating == 5 %}selected{% endif %}>★ 5</option>
+                <option value="4" {% if selected.rating == 4 %}selected{% endif %}>★ 4</option>
+                <option value="3" {% if selected.rating == 3 %}selected{% endif %}>★ 3</option>
+                <option value="2" {% if selected.rating == 2 %}selected{% endif %}>★ 2</option>
+                <option value="1" {% if selected.rating == 1 %}selected{% endif %}>★ 1</option>
+            </select>
+
+            {% if role == 'admin' %}
+            <label>
+                <input type="checkbox" name="flagged" value="1" {% if selected.flagged == 1 %}checked{% endif %}> только
+                с
+                жалобами
+            </label>
+            {% endif %}
+
+            <button type="submit" class="qp-btn qp-btn--small">Применить</button>
+            <a href="{% url 'onlinecourse:review_list' %}" class="qp-btn qp-btn--ghost qp-btn--small">Сбросить</a>
+        </form>
+
+        {% if page_obj %}
+        <div class="qp-table-wrap">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>Студент</th>
+                    <th>Имя</th>
+                    <th>Курс</th>
+                    <th>Оценка</th>
+                    <th>Отзыв</th>
+                    <th>Статус</th>
+                    <th>Дата</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for review in page_obj %}
+                <tr>
+                    <td style="width: 5%">{% if attempt.photo %}
+                        <img src="{{ attempt.photo.url }}" alt="{{ attempt.username }}" class="users-avatar">
+                        {% else %}
+                        <img src="{% static 'images/person1.png' %}" alt="{{ u.username }}" class="user-avatar">
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ review.student.get_full_name|default:review.student.username }}</strong><br>
+                        <small>{{ review.student.username }}</small>
+                    </td>
+                    <td>{{ review.course.course_name }}</td>
+                    <td>
+                    <span class="rv-stars-view">{{ review.stars_on }}<span
+                            class="off">{{ review.stars_off }}</span></span>
+                    </td>
+                    <td>
+                        {% if review.text %}
+                        {{ review.text|truncatechars:70 }}
+                        {% else %}
+                        <small>только оценка</small>
+                        {% endif %}
+                        {% if review.is_flagged %}
+                        <br><span class="rv-flag">🚩 жалоба</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="rv-badge rv-st-{{ review.status }}">{{ review.get_status_display }}</span>
+                    </td>
+                    <td>{{ review.created_at|date:"d.m.Y H:i" }}</td>
+                    <td>
+                        <a href="{% url 'onlinecourse:review_detail' review_pk=review.pk %}"
+                           class="qp-btn qp-btn--small">Открыть</a>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <div class="rv-pager">
+            {% if page_obj.has_previous %}
+            <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}"
+               class="qp-btn qp-btn--ghost qp-btn--small">← Назад</a>
+            {% endif %}
+            <span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}
+            <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}"
+               class="qp-btn qp-btn--ghost qp-btn--small">Вперёд →</a>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="project-list-not-report">
+            <img src="{% static 'images/not report2.jpg' %}" width="50" height="43" alt="Модули">
+            <p class="qp-empty">Отзывов по этим условиям нет.</p>
+        </div>
+        {% endif %}
+    </main>
+</div>

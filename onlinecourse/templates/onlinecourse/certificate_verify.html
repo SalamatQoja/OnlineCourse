@@ -1,0 +1,26 @@
+{% extends "onlinecourse/base.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/cert_pages.css' %}">
+
+{# Публичная страница: вход не нужен #}
+<div class="cert-public">
+    <div class="cert-result">
+        <div class="cert-result__icon">🎓</div>
+        <h1>Проверка сертификата</h1>
+        <p>Введите номер с сертификата (он указан в PDF рядом с QR-кодом).</p>
+
+        <form method="get" class="cert-check-form">
+            <input type="text" name="number" value="{{ number }}" placeholder="2026-ABCD2345"
+                   maxlength="32" autocomplete="off" required>
+            <button type="submit" class="qp-btn">Проверить</button>
+        </form>
+
+        {% if error %}
+        <p class="qa-warn">{{ error }}</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

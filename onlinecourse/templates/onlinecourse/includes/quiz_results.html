@@ -1,0 +1,95 @@
+{% load static %}
+
+<div class="quiz-results-page">
+    <main class="quiz-results-container">
+        <div class="quiz-results-stats">
+            <div class="qp-stat-student"><b>{{ stats.students_total }}</b><span>студентов</span></div>
+            <div class="qp-stat-order"><b>{{ stats.attempts_total }}</b><span>всего попыток</span></div>
+            <div class="qp-stat-passed-total"><b>{{ stats.passed_total }}</b><span>сдано успешно</span></div>
+            <div class="qp-stat-results"><b>{{ stats.avg_percent }}%</b><span>средний результат</span></div>
+        </div>
+        <header class="lesson-list-title">
+            <img src="{% static 'images/result-logo.png' %}" width="24" height="22" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em">Результаты: {{ quiz.lesson.name }}</h2>
+        </header>
+        <p class="qa-meta" style="margin-top: -7px">Курс: {{ course.course_name }}</p>
+
+        {% if attempts %}
+        <div class="qp-table-wrap">
+            <table class="qp-table">
+                <thead>
+                <tr>
+                    <th>Студент</th>
+                    <th>Имя</th>
+                    <th>Попытка</th>
+                    <th>Начало</th>
+                    <th>Окончание</th>
+                    <th>Баллы</th>
+                    <th>%</th>
+                    <th>Оценка</th>
+                    <th>Статус</th>
+                    <th>Действия</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for attempt in attempts %}
+                <tr>
+                    <td style="width: 5%">{% if attempt.photo %}
+                        <img src="{{ attempt.photo.url }}" alt="{{ attempt.username }}" class="users-avatar">
+                        {% else %}
+                        <img src="{% static 'images/person1.png' %}" alt="{{ u.username }}" class="user-avatar">
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ attempt.student.get_full_name|default:attempt.student.username }}</strong><br>
+                        <small>{{ attempt.student.username }}</small>
+                    </td>
+                    <td>№{{ attempt.number }}{% if quiz.max_attempts %} из {{ quiz.max_attempts }}
+                        {% endif %}
+                    </td>
+                    <td>{{ attempt.started_at|date:"d.m.Y H:i" }}</td>
+                    <td>
+                        {% if attempt.completed_at %}
+                        {{ attempt.completed_at|date:"d.m.Y H:i" }}<br><small>{{ attempt.duration_display }}</small>
+                        {% else %}—
+                        {% endif %}
+                    </td>
+                    <td>{% if attempt.status == 'in_progress' %}—
+                        {% else %}{{ attempt.score }} / {{ attempt.max_score }}
+                        {% endif %}
+                    </td>
+                    <td>{% if attempt.status == 'in_progress' %}—
+                        {% else %}{{ attempt.percent }}%
+                        {% endif %}
+                    </td>
+                    <td>{{ attempt.grade|default:"—" }}</td>
+                    <td>
+                        <span class="qp-badge st-{{ attempt.status }}">{{ attempt.get_status_display }}</span>
+                        <img src="{% static 'images/active-status.png' %}" width="19" height="18" alt="Уроки">
+                        {% if attempt.status == 'completed' %}
+                        <br>{% if attempt.passed %}
+                        <span class="qp-pass">пройден</span>
+                        {% else %}<span class="qp-fail">не пройден</span>
+                        <img src="{% static 'images/offline.png' %}" width="20" height="20" alt="Уроки">
+                        {% endif %}
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'onlinecourse:attempt_answer_list' attempt_pk=attempt.pk %}"
+                           class="qp-btn qp-btn--ghost qp-btn--small">Ответы</a>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="qp-empty">Этот тест ещё никто не проходил.</p>
+        {% endif %}
+
+        <div class="qp-footer">
+            <a href="{% url 'onlinecourse:quiz_detail' lesson_pk=quiz.lesson.pk %}" class="qp-btn qp-btn--ghost">← К
+                квизу</a>
+        </div>
+    </main>
+</div>

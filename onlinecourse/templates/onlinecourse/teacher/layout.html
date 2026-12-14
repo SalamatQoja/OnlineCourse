@@ -7,12 +7,46 @@
         <div class="project-page-top">
             <header class="project-page-menu">
                 <div class="project-page-menu-inner">
-                    <a href="{% url 'onlinecourse:course_list' %}" class="teacher-page-a">Курс</a>
-                    <a href="{% url 'onlinecourse:category_list' %}" class="teacher-page-a">Категорий</a>
+                    <div style="display: flex;flex-direction: row;align-items: center;gap: 7px">
+                        <img src="{% static 'images/course-logo4.png' %}" width="22" height="22" alt="Уроки"
+                             style="border-radius: 30%">
+                        <a href="{% url 'onlinecourse:course_list' %}" class="teacher-page-a">Курс</a>
+                    </div>
+                    <div style="display: flex;flex-direction: row;align-items: center;gap: 7px">
+                        <img src="{% static 'images/category-logo.png' %}" width="14" height="14" alt="Уроки">
+                        <a href="{% url 'onlinecourse:category_list' %}" class="teacher-page-a">
+                            Категорий</a>
+                    </div>
                     <a href="{% url 'onlinecourse:category_create' %}" class="teacher-page-a">Создать категорий</a>
-                    <a href="{% url 'onlinecourse:module_list' %}" class="teacher-page-a">Модуль</a>
-                    <a href="{% url 'onlinecourse:lesson_list' %}" class="teacher-page-a">Уроки</a>
-                    <a href="{% url 'onlinecourse:quiz_list' %}" class="teacher-page-a">Квизы</a>
+                    <div style="display: flex;flex-direction: row;align-items: center;gap: 7px">
+                        <img src="{% static 'images/module-logo.jpg' %}" width="20" height="20" alt="Уроки"
+                             style="border-radius: 30%">
+                        <a href="{% url 'onlinecourse:module_list' %}" class="teacher-page-a">
+                            Модуль</a>
+                    </div>
+                    <div style="display: flex;flex-direction: row;align-items: center">
+                        <img src="{% static 'images/book-logo.png' %}" width="33" height="32" alt="Уроки"
+                             style="border-radius: 30%">
+                        <a href="{% url 'onlinecourse:lesson_list' %}" class="teacher-page-a">Уроки</a>
+                    </div>
+                    <div style="display: flex;flex-direction: row;align-items: center;gap: 7px">
+                        <img src="{% static 'images/status-logo.jpg' %}" width="20" height="20" alt="Уроки"
+                             style="border-radius: 30%">
+                        <a href="{% url 'onlinecourse:quiz_list' %}" class="teacher-page-a">Квизы</a>
+                    </div>
+                    <div style="display: flex;flex-direction: row;align-items: center;gap: 7px">
+                        <img src="{% static 'images/module-logo.jpg' %}" width="20" height="20" alt="Уроки"
+                             style="border-radius: 30%">
+                        <a href="{% url 'onlinecourse:assignment_list' %}" class="teacher-page-a">Задания</a>
+                    </div>
+                    <div style="display: flex;flex-direction: row;align-items: center;gap: 7px">
+                        <a href="{% url 'onlinecourse:review_list' %}"
+                           class="tl-link {% if nav_active == 'reviews' %}is-active{% endif %}" class="teacher-page-a">
+                            <span class="tl-ico">⭐</span>Отзывы</a>
+                    </div>
+                    <a href="{% url 'onlinecourse:certificate_list' %}"
+                       class="tl-link {% if nav_active == 'certificates' %}is-active{% endif %}">
+                        <span class="tl-ico">🎓</span>Сертификаты</a>
                 </div>
 
                 <aside class="users-autenticate">
@@ -48,4 +82,5 @@
     </div>
 </div>
 
+<script src="{% static 'javascript/layout.js' %}" defer></script>
 {% endblock %}

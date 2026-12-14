@@ -4,11 +4,13 @@
 {% block teacher_content %}
 <div class="question-page">
     <main class="question-page-container">
-
-        <h2 style="color: #4e4848">{{ title }}</h2>
+        <div class="teacher-courses-list-title" style="margin-left: 20px;height: 27px;margin-top: 10px">
+            <img src="/static/images/write-logo2.jpg" width="23" height="20">
+            <h2 style="color: #555050;font-size: 1.29em">{{ title }}</h2>
+        </div>
         <p style="color:#666;">
             <img src="/static/images/view-left-logo.png" alt="Нет изображения" width="26" height="25">Квиз: <strong
-                style="color: #1fb58f">{{ quiz.lesson.name }}</strong></p>
+                style="color: #1fb58f;">{{ quiz.lesson.name }}</strong></p>
 
         <form method="post" class="quiz-question-form">
             {% csrf_token %}
@@ -17,7 +19,48 @@
                 <legend><strong>Вопрос</strong></legend>
                 {{ form.as_p }}
             </fieldset>
+            <fieldset style="border:1px solid #ddd;padding:15px;border-radius:8px;margin-bottom:20px;">
+                <legend><strong style="color: green">Варианты ответа</strong></legend>
 
+                <p style="color:#888;font-size:13px;">
+                    Отметьте <strong>is_correct</strong> у правильных вариантов.
+                    Для <em>single</em> — ровно один; для <em>multiple</em> — один или несколько.
+                    Для <em>text</em> — варианты не нужны.
+                </p>
+
+                {{ formset.management_form }}
+
+                <table cellpadding="7" style="width:100%;">
+                    <thead>
+                    <tr style="background:#f4f4f4;">
+                        <th style="width: 10px;color: green">Правильный</th>
+                        <th style="color: #8787ea">Текст</th>
+                        <th style="color: #8787ea">Порядок</th>
+                        <th style="color: red">Удалить</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for f in formset %}
+                    <tr>
+                        {{ f.id }}
+                        <td style="width: 10px">{{ f.is_correct }}</td>
+                        <td>{{ f.text }}{% if f.text.errors %}{{ f.text.errors }}{% endif %}</td>
+                        <td>{{ f.order }}</td>
+                        <td>{% if formset.can_delete %}{{ f.DELETE }}{% endif %}</td>
+                    </tr>
+                    {% for error in f.non_field_errors %}
+                    <tr>
+                        <td colspan="4" style="color:#c00;">{{ error }}</td>
+                    </tr>
+                    {% endfor %}
+                    {% endfor %}
+                    </tbody>
+                </table>
+
+                {% if formset.non_form_errors %}
+                <div style="color:#c00;margin-top:10px;">{{ formset.non_form_errors }}</div>
+                {% endif %}
+            </fieldset>
             {% if question and question.type != 'text' %}
             <fieldset style="border:1px solid #ddd;padding:15px;border-radius:8px;margin-bottom:15px;">
                 <legend><strong>Варианты ответа</strong></legend>

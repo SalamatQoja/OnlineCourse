@@ -1,8 +1,9 @@
-{% extends "users/admin_dashboard.html" %}
+{% extends "onlinecourse/base.html" %}
+
 {% block title %}Управление пользователями{% endblock %}
 
 {% load static %}
-{% block users_content %}
+{% block content %}
 
 <div class="messages-inform-side">
     {% if messages %}
@@ -22,7 +23,7 @@
                                                                                            class="userlist-search-input">
             </div>
         </div>
-        <table cellpadding="10" class="users-table">
+        <table cellpadding="10" class="data-table">
             <thead>
             <tr>
                 <th></th>

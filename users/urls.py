@@ -3,7 +3,7 @@ from django.contrib.auth.views import LogoutView, PasswordChangeView, PasswordCh
 from django.urls import path
 
 from . import views
-from .views import user_list, change_user_role
+from .views import change_user_role, user_list
 
 app_name = 'users'
 

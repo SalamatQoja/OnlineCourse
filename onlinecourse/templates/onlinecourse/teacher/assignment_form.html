@@ -1,0 +1,49 @@
+{% extends "onlinecourse/teacher/layout.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block teacher_content %}
+<div class="assignment-form">
+    <div class="qp">
+        <nav class="qp-crumbs">
+            <a href="{{ lesson.module.course.get_absolute_url }}">{{ lesson.module.course.course_name }}</a> ›
+            <a href="{% url 'onlinecourse:lesson_detail' lesson.pk %}">{{ lesson.name }}</a> ›
+            <strong>{{ title }}</strong>
+        </nav>
+        <header style="display: flex;flex-direction: row;align-content: center;gap: 10px;margin-left: 20px">
+            <img src="{% static 'images/write-logo4.png' %}" width="20" height="20" alt="">
+            <h2 style="color: #4e4848;font-size: 1.29em;">{{ title|default:"Новое задание" }}</h2>
+        </header>
+        <form method="post" class="ap-form qp-card" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="ap-error">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            {% for field in form %}
+            <div class="ap-field">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}
+                <small>{{ field.help_text }}</small>
+                {% endif %}
+                {% if field.errors %}
+                <span class="ap-error">{{ field.errors.0 }}</span>
+                {% endif %}
+            </div>
+            {% endfor %}
+
+            <div class="qp-footer">
+                <button type="submit" class="qp-btn">Сохранить</button>
+                {% if is_edit %}
+                <a href="{% url 'onlinecourse:assignment_view' assignment_pk=assignment.pk %}"
+                   class="qp-btn qp-btn--ghost">Отмена</a>
+                {% else %}
+                <a href="{% url 'onlinecourse:lesson_detail' lesson.pk %}" class="qp-btn qp-btn--ghost">Отмена</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

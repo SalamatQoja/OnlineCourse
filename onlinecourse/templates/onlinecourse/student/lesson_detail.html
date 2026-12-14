@@ -9,8 +9,9 @@
                 <div class="lesson-detail-title">
                     <img src="/static/images/book-logo1.png" width="25" height="20">
                     <h2 style="color: #595555">Контент уроке: <span
-                            style="color: green">{{ content.lesson.name }}</span></h2>
+                            style="color: green">{{ lesson.name }}</span></h2>
                 </div>
+
                 <div class="lesson-detail-actions">
                     {% if is_enrolled and not is_owner %}
                     <div id="progress-panel"
@@ -36,7 +37,7 @@
                         <p>
                             Всего просмотрено:
                             <span id="watched">{{ progress.watched_seconds|default:0 }}</span> сек
-                            (<span id="watched-min">{{ progress.watched_seconds|default:0|floatformat:0 }}</span> сек)
+                            (≈ <span id="watched-min">{{ progress.watched_minutes|default:0 }}</span> мин)
                         </p>
 
                         {% if progress and progress.status != 'completed' %}
@@ -52,6 +53,14 @@
                     </div>
                     {% endif %}
                 </div>
+
+                {% if lesson.type == 'quiz' %}
+                <a href="{% url 'onlinecourse:quiz_detail' lesson_pk=lesson.pk %}"
+                   class="btn btn-primary">
+                    📝 Перейти к тесту
+                </a>
+                {% endif %}
+
             </article>
             {% if content %}
             <div class="lesson-detail-content-row">
@@ -87,12 +96,11 @@
                     </header>
                     <a href="{{ content.file.url }}" download>📎 Скачать</a>
                     {% endif %}
-                    {% else %}
-                    <p style="color:#999;">Контент ещё не добавлен.</p>
-                    {% endif %}
                 </div>
             </div>
-
+            {% else %}
+            <p style="color:#999;">Контент ещё не добавлен.</p>
+            {% endif %}
         </main>
     </div>
 </div>

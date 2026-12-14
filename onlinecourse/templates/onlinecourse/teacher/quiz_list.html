@@ -5,15 +5,19 @@
 <div class="quiz-list-page">
     <main class="quiz-list-container">
         <header class="quiz-list-title">
-            <img src="/static/images/my-quiz-list-logo.png" width="40" height="30">
-            <h2 style="color: #4e4848">Мои квизы</h2>
+            <div class="teacher-courses-list-title">
+                <img src="/static/images/my-quiz-list-logo.png" width="33" height="28">
+                <h2 style="color: #4e4848;font-size: 1.29em">Мои квизы</h2>
+            </div>
+            <div class="teacher-courses-list-search-row">
+                <input type="text" placeholder="найти..." class="teacher-courses-list-input">
+            </div>
         </header>
 
-
-        {% if quiz_lessons %}
-        <table cellpadding="10" style="width:100%">
+        {% if page_obj %}
+        <table style="width:100%" class="data-table">
             <thead>
-            <tr style="background:#f4f4f4;">
+            <tr>
                 <th>Курс</th>
                 <th>Модуль</th>
                 <th>Урок</th>
@@ -22,38 +26,82 @@
             </tr>
             </thead>
             <tbody>
-            {% for lesson in quiz_lessons %}
+            {% for lesson in page_obj %}
             <tr>
-                <td>{{ lesson.module.course.course_name }}</td>
-                <td>{{ lesson.module.name }}</td>
-                <td>{{ lesson.name }}</td>
-                <td style="color: #0b7a4b;font-size: 1.3rem;margin-left: 40px">
+                <td style="color: #5a5959">{{ lesson.module.course.course_name }}</td>
+                <td style="color: #5a5959">{{ lesson.module.name }}</td>
+                <td style="color: #5a5959">{{ lesson.name }}</td>
+                <td>
                     {% if lesson.has_quiz %}
-                    {{ lesson.questions_count }}
+                    <span style="color: green">{{ lesson.questions_count }}</span>
                     {% else %}
                     <span style="color:#c00;">не создан</span>
                     {% endif %}
                 </td>
                 <td>
-                    <a href="{% url 'onlinecourse:lesson_detail' pk=lesson.pk %}"
-                       class="lesson_create-save">Открыть урок</a>
-                    <a href="{% url 'onlinecourse:quiz_question' lesson_pk=lesson.pk %}"
-                       class="lesson_create-secondary" style="color: green">
-                        {% if lesson.has_quiz %}+ Вопрос{% else %}+ Создать квиз{% endif %}
-                    </a>
-                    {% if lesson.has_quiz %}
-                    <a href="{% url 'onlinecourse:quiz_detail' lesson_pk=lesson.pk %}"
-                       class="quiz-list-btn-secondary">⚙️ Управление</a>
-                    {% endif %}
+                    <div class="quiz-list-actions-1">
+                        <div class="qd-dropdown">
+                            <button type="button" class="qd-dropdown-toggle" aria-haspopup="true" aria-expanded="false">
+                                <span class="qd-toggle-label">Действия</span>
+                                <span class="qd-toggle-caret">▾</span>
+                            </button>
+
+                            <div class="qd-dropdown-menu" role="menu">
+                                <a href="{% url 'onlinecourse:quiz_question' lesson_pk=lesson.pk %}"
+                                   class="qd-item qd-item--primary" role="menuitem">
+                                    {% if lesson.has_quiz %}➕ Вопрос{% else %}➕ Создать квиз{% endif %}
+                                </a>
+
+                                {% if lesson.has_quiz %}
+                                <a href="{% url 'onlinecourse:quiz_results' quiz_pk=lesson.quiz.pk %}"
+                                   class="qd-item qd-item--info" role="menuitem">
+                                    📊 Результаты
+                                </a>
+                                {% endif %}
+
+                                <a href="{% url 'onlinecourse:lesson_detail' pk=lesson.pk %}"
+                                   class="qd-item" role="menuitem">
+                                    📖 Открыть урок
+                                </a>
+
+                                <a href="{% url 'onlinecourse:quiz_detail' lesson_pk=lesson.pk %}"
+                                   class="qd-item" role="menuitem">
+                                    🧪 Открыть квиз
+                                </a>
+                            </div>
+                        </div>
+                    </div>
                 </td>
             </tr>
             {% endfor %}
             </tbody>
         </table>
         {% else %}
-        <p>У вас пока нет уроков с типом «Квиз». Создайте урок с типом «Квиз» в своём курсе.</p>
+        <div class="project-list-not-report">
+            <img src="{% static 'images/not report2.jpg' %}" width="50" height="43" alt="Модули">
+            <p>У вас пока нет уроков с типом «Квиз». Создайте урок с типом «Квиз» в своём курсе.</p>
+            <a href="{% url 'onlinecourse:course_create' %}">Создайте первый</a>.</p>
+        </div>
         {% endif %}
     </main>
+    {% if page_obj.has_other_pages %}
+    <div class="client-page-pagination">
+        {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}" class="client-pagination-previous"> <img
+                src="/static/images/previous.png"
+                height="30px"></a>
+        {% endif %}
+
+        <span style="color: #5c5a5a">Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+
+        {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}" class="client-pagination-next"><img
+                src="/static/images/next-logo.png"
+                height="30px"></a>
+        {% endif %}
+    </div>
+    {% endif %}
 </div>
+<script src="{% static 'javascript/quiz_list.js' %}" defer></script>
 
 {% endblock %}

@@ -7,10 +7,11 @@
     <main class="my_enrollment-container">
         <div class="teacher-courses-list-title">
             <img src="/static/images/list2.png" width="30" height="20">
-            <h2 style="color: #5c5a5a">Мой курсы</h2>
+            <h2 style="color: #5c5a5a;font-size: 1.2em">Мой курсы</h2>
         </div>
         <hr style="margin-top: -10px">
-        <table cellpadding="10" style="width: 100%">
+        <table cellpadding="10" class="data-table">
+            <thead>
             <tr>
                 <th>Курс</th>
                 <th>Автор</th>
@@ -19,6 +20,8 @@
                 <th>Дата</th>
                 <th>Действия</th>
             </tr>
+            </thead>
+            <tbody>
             {% for e in enrollments %}
             <tr>
                 <td>
@@ -46,7 +49,7 @@
                 <td>{{ e.get_source_display }}</td>
                 <td>{{ e.created|date:"d.m.Y" }}</td>
                 <td>
-                    <a href="{{ e.course.get_absolute_url }}"  class="teacher-courses-open-btn">Отрыть</a>
+                    <a href="{{ e.course.get_absolute_url }}" class="teacher-courses-open-btn">Отрыть</a>
 
                 </td>
             </tr>
@@ -55,6 +58,7 @@
                 <td colspan="5">Вы ещё не записаны ни на один курс</td>
             </tr>
             {% endfor %}
+            </tbody>
         </table>
 
     </main>

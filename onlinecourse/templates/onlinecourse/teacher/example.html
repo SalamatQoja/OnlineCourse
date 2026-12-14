@@ -63,3 +63,688 @@
 <!--<a href="{% url 'onlinecourse:quiz_edit' lesson.pk %}" class="btn btn-secondary">-->
 <!--    ⚙️ Настройки квиза-->
 <!--</a>-->
+
+
+<!--{% extends "onlinecourse/student/layout.html" %}-->
+<!--{% load static %}-->
+
+<!--{% block student_content %}-->
+<!--<nav style="font-size:14px;color:#666;margin-bottom:15px;">-->
+<!--    <a href="{{ lesson.module.course.get_absolute_url }}">-->
+<!--        {{ lesson.module.course.course_name }}-->
+<!--    </a> ›-->
+<!--    <a href="{% url 'onlinecourse:lesson_detail' pk=lesson.pk %}">-->
+<!--        {{ lesson.name }}-->
+<!--    </a> ›-->
+<!--    <strong>Тест</strong>-->
+<!--</nav>-->
+
+<!--<h1>{{ lesson.name }}</h1>-->
+
+<!--{# ============ МЕТАДАННЫЕ ============ #}-->
+<!--<div style="background:#f8f9fa;padding:15px;border-radius:8px;margin-bottom:20px;">-->
+<!--    <p><strong>Описание:</strong> {{ quiz.description|default:"—"|linebreaksbr }}</p>-->
+<!--    <p><strong>Вопросов:</strong> {{ quantity_quiz }}</p>-->
+<!--    <p><strong>Проходной балл:</strong> {{ quiz.pass_score }}%</p>-->
+<!--    <p>-->
+<!--        <strong>Попытки:</strong>-->
+<!--        {% if quiz.max_attempts %}-->
+<!--        {{ attempts_used }} / {{ quiz.max_attempts }}-->
+<!--        {% if attempts_left is not None %}· осталось {{ attempts_left }}{% endif %}-->
+<!--        {% else %}-->
+<!--        без ограничений (сделано {{ attempts_used }})-->
+<!--        {% endif %}-->
+<!--    </p>-->
+<!--    <p>-->
+<!--        <strong>Время:</strong>-->
+<!--        {% if quiz.time_limit_minutes %}-->
+<!--        {{ quiz.time_limit_minutes }} мин-->
+<!--        {% else %}-->
+<!--        без ограничений-->
+<!--        {% endif %}-->
+<!--    </p>-->
+<!--</div>-->
+
+<!--{# ============ ЛУЧШИЙ РЕЗУЛЬТАТ ============ #}-->
+<!--{% if best_attempt %}-->
+<!--<div style="background:#e8f5e9;padding:12px;border-radius:8px;margin-bottom:20px;">-->
+<!--    <strong>Ваш лучший результат:</strong>-->
+<!--    {{ best_attempt.score }} / {{ best_attempt.max_score }}-->
+<!--    ({{ best_attempt.percent }}%)-->
+<!--    {% if best_attempt.passed %}-->
+<!--    <span style="color:green;">✅ пройдено</span>-->
+<!--    {% else %}-->
+<!--    <span style="color:#c00;">❌ не пройдено</span>-->
+<!--    {% endif %}-->
+<!--    <br>-->
+
+<!--</div>-->
+<!--{% endif %}-->
+
+<!--{# ============ ДЕЙСТВИЕ ============ #}-->
+<!--{% if can_attempt %}-->
+<!--<a href="{% url 'onlinecourse:quiz_attempt' quiz.pk %}"-->
+<!--   class="btn btn-primary">-->
+<!--    {% if active_attempt %}▶ Продолжить{% else %}▶ Начать тест{% endif %}-->
+<!--</a>-->
+<!--{% else %}-->
+<!--<p style="color:#c00;">Попытки закончились.</p>-->
+<!--{% endif %}-->
+
+
+<!--{% endblock %}-->
+
+
+<!--{% extends "onlinecourse/student/layout.html" %}-->
+<!--{% load static %}-->
+
+<!--{% block student_content %}-->
+<!--<nav style="font-size:14px;color:#666;margin-bottom:15px;">-->
+<!--    <a href="{{ lesson.module.course.get_absolute_url }}">-->
+<!--        {{ lesson.module.course.course_name }}-->
+<!--    </a> ›-->
+<!--    <a href="{% url 'onlinecourse:lesson_detail' pk=lesson.pk %}">-->
+<!--        {{ lesson.name }}-->
+<!--    </a> ›-->
+<!--    <strong>Тест</strong>-->
+<!--</nav>-->
+
+<!--<h1>{{ lesson.name }}</h1>-->
+
+<!--{# ============ МЕТАДАННЫЕ ============ #}-->
+<!--<div style="background:#f8f9fa;padding:15px;border-radius:8px;margin-bottom:20px;">-->
+<!--    <p><strong>Описание:</strong> {{ quiz.description|default:"—"|linebreaksbr }}</p>-->
+<!--    <p><strong>Вопросов:</strong> {{ quantity_quiz }}</p>-->
+<!--    <p><strong>Проходной балл:</strong> {{ quiz.pass_score }}%</p>-->
+<!--    <p>-->
+<!--        <strong>Попытки:</strong>-->
+<!--        {% if quiz.max_attempts %}-->
+<!--        {{ attempts_used }} / {{ quiz.max_attempts }}-->
+<!--        {% if attempts_left is not None %}· осталось {{ attempts_left }}{% endif %}-->
+<!--        {% else %}-->
+<!--        без ограничений (сделано {{ attempts_used }})-->
+<!--        {% endif %}-->
+<!--    </p>-->
+<!--    <p>-->
+<!--        <strong>Время:</strong>-->
+<!--        {% if quiz.time_limit_minutes %}-->
+<!--        {{ quiz.time_limit_minutes }} мин-->
+<!--        {% else %}-->
+<!--        без ограничений-->
+<!--        {% endif %}-->
+<!--    </p>-->
+<!--</div>-->
+
+<!--{# ============ ЛУЧШИЙ РЕЗУЛЬТАТ ============ #}-->
+<!--{% if best_attempt %}-->
+<!--<div style="background:#e8f5e9;padding:12px;border-radius:8px;margin-bottom:20px;">-->
+<!--    <strong>Ваш лучший результат:</strong>-->
+<!--    {{ best_attempt.score }} / {{ best_attempt.max_score }}-->
+<!--    ({{ best_attempt.percent }}%)-->
+<!--    {% if best_attempt.passed %}-->
+<!--    <span style="color:green;">✅ пройдено</span>-->
+<!--    {% else %}-->
+<!--    <span style="color:#c00;">❌ не пройдено</span>-->
+<!--    {% endif %}-->
+<!--    <br>-->
+
+<!--</div>-->
+<!--{% endif %}-->
+
+<!--{# ============ ДЕЙСТВИЕ ============ #}-->
+<!--{% if can_attempt %}-->
+<!--<a href="{% url 'onlinecourse:quiz_attempt' quiz.pk %}"-->
+<!--   class="btn btn-primary">-->
+<!--    {% if active_attempt %}▶ Продолжить{% else %}▶ Начать тест{% endif %}-->
+<!--</a>-->
+<!--{% else %}-->
+<!--<p style="color:#c00;">Попытки закончились.</p>-->
+<!--{% endif %}-->
+
+
+<!--{% endblock %}-->
+
+
+<!--{% extends "onlinecourse/student/layout.html" %}-->
+<!--{% load static %}-->
+
+<!--{% block student_content %}-->
+<!--<div class="quiz-attempt">-->
+<!--    <main class="quiz-attempt-container">-->
+
+<!--        <h2>{{ quiz.lesson.name }}</h2>-->
+
+<!--        {% if quiz.time_limit_minutes %}-->
+<!--        <div id="timer" data-limit="{{ quiz.time_limit_minutes }}"-->
+<!--             style="background:#fff3cd;padding:10px;border-radius:8px;margin-bottom:15px;">-->
+<!--            ⏱ Осталось: <span id="timer-value">&#45;&#45;:&#45;&#45;</span>-->
+<!--        </div>-->
+<!--        {% endif %}-->
+
+<!--        <form method="post"-->
+<!--              action="{% url 'onlinecourse:quiz_attempt_submit' attempt_pk=attempt.pk %}">-->
+<!--            {% csrf_token %}-->
+
+<!--            {% for q in questions %}-->
+<!--            <div class="question-block"-->
+<!--                 style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:8px;">-->
+
+<!--                <p>-->
+<!--                    <strong>Вопрос {{ forloop.counter }}.</strong>-->
+<!--                    {{ q.text }}-->
+<!--                </p>-->
+<!--                <p style="color:#888;font-size:13px;">-->
+<!--                    {{ q.get_type_display }} · {{ q.points }} балл{{ q.points|pluralize:"а,ов" }}-->
+<!--                </p>-->
+
+<!--                {% if q.type == 'single' %}-->
+<!--                {% for option in q.options.all %}-->
+<!--                <label style="display:block;padding:6px 0;cursor:pointer;">-->
+<!--                    <input type="radio"-->
+<!--                           name="q{{ q.pk }}"-->
+<!--                           value="{{ option.pk }}">-->
+<!--                    {{ option.text }}-->
+<!--                </label>-->
+<!--                {% empty %}-->
+<!--                <p style="color:#c00;">У вопроса нет вариантов ответа.</p>-->
+<!--                {% endfor %}-->
+
+<!--                {% elif q.type == 'multiple' %}-->
+<!--                {% for option in q.options.all %}-->
+<!--                <label style="display:block;padding:6px 0;cursor:pointer;">-->
+<!--                    <input type="checkbox"-->
+<!--                           name="q{{ q.pk }}"-->
+<!--                           value="{{ option.pk }}">-->
+<!--                    {{ option.text }}-->
+<!--                </label>-->
+<!--                {% empty %}-->
+<!--                <p style="color:#c00;">У вопроса нет вариантов ответа.</p>-->
+<!--                {% endfor %}-->
+
+<!--                {% elif q.type == 'text' %}-->
+<!--                <textarea name="q{{ q.pk }}"-->
+<!--                          rows="3"-->
+<!--                          style="width:100%;padding:8px;"-->
+<!--                          placeholder="Ваш ответ..."></textarea>-->
+<!--                {% endif %}-->
+
+<!--            </div>-->
+<!--            {% endfor %}-->
+
+<!--            <button type="submit" class="btn btn-primary">✓ Отправить ответы</button>-->
+<!--        </form>-->
+
+<!--    </main>-->
+<!--</div>-->
+<!--{% endblock %}-->
+
+<!--{% extends "onlinecourse/student/layout.html" %}-->
+
+<!--{% load static %}-->
+<!--{% block title %}{{ title }}{% endblock %}-->
+<!--{% block student_content %}-->
+
+<!--<nav style="font-size:14px;color:#666;margin-bottom:15px;">-->
+<!--    <a href="{{ course.get_absolute_url }}">{{ course.course_name }}</a> ›-->
+<!--    <a href="{% url 'onlinecourse:quiz_detail' lesson_pk=quiz.lesson.pk %}">-->
+<!--        {{ quiz.lesson.name }}-->
+<!--    </a> ›-->
+<!--    <strong>Ответы</strong>-->
+<!--</nav>-->
+
+<!--<h1>Ответы: {{ quiz.lesson.name }}</h1>-->
+
+<!--<div style="background:#f8f9fa;padding:12px;border-radius:8px;margin-bottom:20px;">-->
+<!--    <p>-->
+<!--        <strong>Попытка №{{ attempt.pk }}</strong>-->
+<!--        · {{ attempt.student.get_full_name|default:attempt.student.username }}-->
+<!--    </p>-->
+<!--    <p>-->
+<!--        Начата: {{ attempt.started_at|date:"d.m.Y H:i" }}-->
+<!--        {% if attempt.completed_at %}-->
+<!--        · Завершена: {{ attempt.completed_at|date:"d.m.Y H:i" }}-->
+<!--        {% endif %}-->
+<!--    </p>-->
+<!--    <p>-->
+<!--        Результат:-->
+<!--        <strong>{{ attempt.score }} / {{ attempt.max_score }}</strong>-->
+<!--        ({{ attempt.percent }}%)-->
+<!--        {% if attempt.passed %}-->
+<!--        <span style="color:green;">✅ пройден</span>-->
+<!--        {% else %}-->
+<!--        <span style="color:#c00;">❌ не пройден</span>-->
+<!--        {% endif %}-->
+<!--    </p>-->
+<!--</div>-->
+
+<!--{% if answers %}-->
+<!--<table cellpadding="10" style="width:100%;border-collapse:collapse;">-->
+<!--    <thead>-->
+<!--    <tr style="background:#f4f4f4;">-->
+<!--        <th style="width:40px;">#</th>-->
+<!--        <th>Вопрос</th>-->
+<!--        <th>Ваш ответ</th>-->
+<!--        {% if show_correct %}-->
+<!--        <th>Правильный ответ</th>-->
+<!--        {% endif %}-->
+<!--        <th style="width:70px;">Баллы</th>-->
+<!--    </tr>-->
+<!--    </thead>-->
+<!--    <tbody>-->
+
+<!--    {% for a in answers %}-->
+<!--    <tr style="border-bottom:1px solid #eee; background:{% if a.is_correct %}#f1f8e9{% else %}#fff8e1{% endif %};">-->
+<!--        <td>{{ forloop.counter }}</td>-->
+
+<!--        <td>-->
+<!--            {{ a.question.text }}-->
+<!--            <small style="color:#888;">-->
+<!--                ({{ a.question.get_type_display }}, {{ a.question.points }} б.)-->
+<!--            </small>-->
+<!--        </td>-->
+
+<!--        <td>-->
+<!--            {% if a.question.type == 'text' %}-->
+<!--            {{ a.text_answer|default:"—" }}-->
+<!--            {% else %}-->
+<!--            {% if a.selected_option %}-->
+<!--            {{ a.selected_option.text }}-->
+<!--            {% else %}-->
+<!--            —-->
+<!--            {% endif %}-->
+<!--            {% endif %}-->
+<!--        </td>-->
+
+<!--        {% if show_correct %}-->
+<!--        <td>-->
+<!--            {% for opt in a.question.options.all %}-->
+<!--            {% if opt.is_correct %}{{ opt.text }}{% if not forloop.last %}, {% endif %}{% endif %}-->
+<!--            {% empty %}-->
+<!--            {{ a.question.correct_text|default:"—" }}-->
+<!--            {% endfor %}-->
+<!--        </td>-->
+<!--        {% endif %}-->
+
+<!--        <td>-->
+<!--            {{ a.points_awarded }} / {{ a.question.points }}-->
+<!--        </td>-->
+<!--    </tr>-->
+<!--    {% endfor %}-->
+
+<!--    </tbody>-->
+<!--</table>-->
+
+<!--{% else %}-->
+<!--<p style="color:#999;">Ответов нет — попытка пустая.</p>-->
+<!--{% endif %}-->
+
+<!--<hr>-->
+<!--<a href="{% url 'onlinecourse:attempt_detail' attempt_pk=attempt.pk %}" class="btn btn-secondary">-->
+<!--    ← К результату-->
+<!--</a>-->
+<!--<a href="{% url 'onlinecourse:quiz_detail' lesson_pk=quiz.lesson.pk %}" class="btn btn-outline-secondary">-->
+<!--    К квизу-->
+<!--</a>-->
+
+<!--{% endblock %}-->
+
+
+<!--{% extends "onlinecourse/base.html" %}-->
+<!--{% load static %}-->
+
+<!--{% block content %}-->
+<!--<div class="student-sidebar-page">-->
+<!--    <div class="student-sidebar-page-container">-->
+<!--        <div class="project-page-top">-->
+<!--            <header class="project-page-menu">-->
+<!--                <div class="project-page-menu-inner">-->
+<!--                    <a href="{% url 'onlinecourse:course_list' %}" class="teacher-page-a">Курс</a>-->
+<!--                    <a href="{% url 'onlinecourse:category_list' %}" class="teacher-page-a">Категорий</a>-->
+<!--                    {% if request.user_role == 'admin' %}-->
+<!--                    <a href="{% url 'onlinecourse:category_create' %}" class="teacher-page-a">Создать категорий</a>-->
+<!--                    {% endif %}-->
+<!--                    <a href="{% url 'onlinecourse:module_list' %}" class="teacher-page-a">Модуль</a>-->
+<!--                    <a href="{% url 'onlinecourse:lesson_list' %}" class="teacher-page-a">Уроки</a>-->
+<!--                    <a href="{% url 'onlinecourse:my_enrollments' %}" class="teacher-page-a">Мой записы</a>-->
+<!--                    <a href="{% url 'onlinecourse:my_progress' %}" class="teacher-page-a">Мой прогресс</a>-->
+<!--                    <a href="{% url 'onlinecourse:my_attempts' %}" class="teacher-page-a">Мои тесты</a>-->
+<!--                    <a href="{% url 'onlinecourse:my_assignments' %}" class="teacher-page-a">Мой задания</a>-->
+<!--                </div>-->
+
+<!--                <aside class="users-autenticate">-->
+<!--                    {% if user.is_authenticated %}-->
+<!--                    <a href="{% url 'users:profile' %}" class="users-information">{{ user.username }}</a>-->
+<!--                    {% if user.photo %}-->
+<!--                    <img src="{{ user.photo.url }}" alt="{{ user.username }}" class="user-avatar">-->
+<!--                    {% else %}-->
+<!--                    <img src="{% static 'images/person1.png' %}" alt="{{ user.username }}" class="user-avatar">-->
+<!--                    {% endif %}-->
+<!--                    <div class="logout-side">-->
+<!--                        <form method="post" action="{% url 'users:logout' %}">-->
+<!--                            {% csrf_token %}-->
+<!--                            <button type="submit" class="logout-btn">Выйти</button>-->
+<!--                        </form>-->
+<!--                    </div>-->
+<!--                    {% else %}-->
+<!--                    <a href="{% url 'users:login' %}" class="users-information">Войти</a>-->
+<!--                    <a href="{% url 'users:register_email' %}" class="users-information">Регистрация</a>-->
+<!--                    {% endif %}-->
+<!--                </aside>-->
+<!--            </header>-->
+<!--        </div>-->
+<!--        <div class="student-page-background">-->
+<!--            <div class="sidebar_search-row">-->
+<!--                {% include "onlinecourse/includes/sidebar_search.html" %}-->
+<!--            </div>-->
+<!--            <div class="student-other-inform">-->
+<!--                {% block student_content %}{% endblock %}-->
+<!--            </div>-->
+<!--        </div>-->
+<!--    </div>-->
+<!--</div>-->
+<!--{% endblock %}-->
+
+<!--{% extends "onlinecourse/base.html" %}-->
+
+<!--{% load static %}-->
+<!--{% block content %}-->
+<!--<div class="teacher-sidebar-page">-->
+<!--    <div class="teacher-page-container">-->
+<!--        <div class="project-page-top">-->
+<!--            <header class="project-page-menu">-->
+<!--                <div class="project-page-menu-inner">-->
+<!--                    <a href="{% url 'onlinecourse:course_list' %}" class="teacher-page-a">Курс</a>-->
+<!--                    <a href="{% url 'onlinecourse:category_list' %}" class="teacher-page-a">Категорий</a>-->
+<!--                    <a href="{% url 'onlinecourse:category_create' %}" class="teacher-page-a">Создать категорий</a>-->
+<!--                    <a href="{% url 'onlinecourse:module_list' %}" class="teacher-page-a">Модуль</a>-->
+<!--                    <a href="{% url 'onlinecourse:lesson_list' %}" class="teacher-page-a">Уроки</a>-->
+<!--                    <a href="{% url 'onlinecourse:quiz_list' %}" class="teacher-page-a">Квизы</a>-->
+<!--                    <a href="{% url 'onlinecourse:assignment_list' %}" class="teacher-page-a">Задания</a>-->
+<!--                </div>-->
+
+<!--                <aside class="users-autenticate">-->
+<!--                    {% if user.is_authenticated %}-->
+<!--                    <a href="{% url 'users:profile'%}" class="users-information">{{ user.username }}</a>-->
+<!--                    {% if user.photo %}-->
+<!--                    <img src="{{ user.photo.url }}" alt="{{ user.username }}" class="user-avatar">-->
+<!--                    {% else %}-->
+<!--                    <img src="{% static 'images/person1.png' %}" alt="{{ user.username }}" class="user-avatar">-->
+<!--                    {% endif %}-->
+<!--                    <div class="logout-side">-->
+<!--                        <form method="post" action="{% url 'users:logout' %}">-->
+<!--                            {% csrf_token %}-->
+<!--                            <button type="submit" class="logout-btn">Выйти-->
+<!--                            </button>-->
+<!--                        </form>-->
+<!--                    </div>-->
+<!--                    {% else %}-->
+<!--                    <a href="{% url 'users:login' %}" class="users-information">Войти</a>-->
+<!--                    <a href="{% url 'users:register_email' %}" class="users-information">Регистрация</a>-->
+<!--                    {% endif %}-->
+<!--                </aside>-->
+<!--            </header>-->
+<!--        </div>-->
+<!--        <div class="student-page-background">-->
+<!--            <div class="sidebar_search-row">-->
+<!--                {% include "onlinecourse/includes/sidebar_search.html" %}-->
+<!--            </div>-->
+<!--            <div class="student-other-inform">-->
+<!--                {% block teacher_content %}{% endblock %}-->
+<!--            </div>-->
+<!--        </div>-->
+<!--    </div>-->
+<!--</div>-->
+
+<!--{% endblock %}-->
+
+
+<!--                    {% for lesson in module.lessons.all %}-->
+<!--                    {% if lesson.type == 'quiz' %}-->
+<!--                    <a href="{% url 'onlinecourse:quiz_question' lesson_pk=lesson.pk %}">+ Вопрос</a>-->
+
+<!--                    {% endif %}-->
+
+
+#
+# @login_required
+# @role_required(User.Roles.STUDENT)
+# @require_http_methods(['GET', 'POST'])
+# def quiz_attempt(request, quiz_pk):
+#     quiz = get_object_or_404(Quiz.objects.select_related('lesson__module__course'), pk=quiz_pk)
+#     course = quiz.lesson.module.course
+#
+#     if not Enrollment.objects.filter(student=request.user, course=course).exists():
+#         raise Http404
+#
+#     attempts_count = QuizAttempt.objects.filter(quiz=quiz, student=request.user,
+#                                                 status__in=[QuizAttempt.Status.COMPLETED,
+#                                                             QuizAttempt.Status.EXPIRED]).count()
+#
+#     if request.method == 'POST':
+#         try:
+#             start_attempt(quiz, request.user)
+#         except AttemptNotAllowed as exc:
+#             messages.error(request, str(exc))
+#             return redirect('onlinecourse:quiz_detail', pk=quiz.lesson.pk)
+#         return redirect('onlinecourse:quiz_attempt', quiz_pk=quiz.pk)
+#
+#     attempt = QuizAttempt.objects.filter(quiz=quiz, student=request.user, status=IN_PROGRESS).first()
+#     if attempt is None:
+#         return redirect('onlinecourse:quiz_detail', pk=quiz.lesson.pk)
+#
+#     attempt = close_if_overdue(attempt)
+#     if attempt.status != IN_PROGRESS:
+#         messages.error(request, 'Время вышло: ответы не засчитаны.')
+#         return redirect('onlinecourse:my_attempts')
+#     #
+#     # if quiz.max_attempts and attempts_count >= quiz.max_attempts:
+#     #     messages.error(request, "Попытки закончились")
+#     #     return redirect('onlinecourse:quiz_detail', lesson_pk=quiz.lesson.pk)
+#     #
+#     # attempt = QuizAttempt.objects.filter(quiz=quiz, student=request.user, status=QuizAttempt.Status.IN_PROGRESS).first()
+#     #
+#     # if attempt is None:
+#     #     attempt = QuizAttempt.objects.create(quiz=quiz, student=request.user, )
+#
+#     questions = quiz.questions.prefetch_related('options').all()
+#
+#     return render_by_role(request, 'quiz_attempt', {
+#         'quiz': quiz,
+#         'attempt': attempt,
+#         'questions': questions,
+#         'seconds_left': attempt.seconds_left(),
+#         'title': quiz.lesson.name
+#     })
+#
+#
+# @login_required
+# @role_required(User.Roles.STUDENT)
+# @require_POST
+# def quiz_attempt_submit(request, attempt_pk):
+#     attempt = get_object_or_404(QuizAttempt, pk=attempt_pk, student=request.user)
+#
+#     if attempt.status != IN_PROGRESS:
+#         messages.info(request, 'Эта попытка уже завершена.')
+#         return redirect('onlinecourse:my_attempts')
+#
+#     attempt = finish_attempt(attempt, request.POST)  # проверка, баллы, оценка, время — на сервере
+#
+#     if attempt.status == QuizAttempt.Status.EXPIRED:
+#         messages.error(request, 'Время вышло: ответы не засчитаны.')
+#     else:
+#         text = f"Результат: {attempt.score} / {attempt.max_score} ({attempt.percent}%), оценка {attempt.grade}"
+#         (messages.success if attempt.passed else messages.warning)(request, text)
+#     return redirect('onlinecourse:my_attempts')
+#
+#
+# @login_required
+# @role_required(User.Roles.STUDENT)
+# def my_attempts(request):
+#     attempts = list(
+#         QuizAttempt.objects
+#         .filter(student=request.user)
+#         .select_related('quiz__lesson__module__course')  # для названий курса и урока
+#         .order_by('started_at')  # по возрастанию — чтобы посчитать номер попытки
+#     )
+#
+#     numbers, finished = {}, {}
+#     for attempt in attempts:
+#         attempt = close_if_overdue(attempt) if attempt.status == IN_PROGRESS else attempt
+#
+#     attempts = list(
+#         QuizAttempt.objects
+#         .filter(student=request.user)
+#         .select_related('quiz__lesson__module__course')
+#         .order_by('started_at')
+#     )
+#     for attempt in attempts:
+#         numbers[attempt.quiz_id] = numbers.get(attempt.quiz_id, 0) + 1
+#         attempt.number = numbers[attempt.quiz_id]
+#         if attempt.status != IN_PROGRESS:
+#             finished[attempt.quiz_id] = finished.get(attempt.quiz_id, 0) + 1
+#
+#     for attempt in attempts:
+#         quiz = attempt.quiz
+#         used = finished.get(quiz.pk, 0)
+#         attempt.attempts_left = None if not quiz.max_attempts else max(0, quiz.max_attempts - used)
+#         attempt.can_retry = quiz.max_attempts == 0 or used < quiz.max_attempts
+#
+#     attempts.reverse()  # на экране сначала новые
+#
+#     return render_by_role(request, 'my_attempts', {
+#         'attempts': attempts,
+#         'title': 'Мои тесты',
+#     })
+#
+#
+# #
+# # @login_required
+# # @role_required(User.Roles.STUDENT) old
+# # @require_POST
+# # def quiz_attempt_submit(request, attempt_pk):
+# #     attempt = get_object_or_404(
+# #         QuizAttempt, pk=attempt_pk, student=request.user,
+# #         status=QuizAttempt.Status.IN_PROGRESS,
+# #     )
+# #     quiz = attempt.quiz
+# #     score = 0
+# #     max_score = 0
+# #
+# #     for question in quiz.questions.prefetch_related('options').all():
+# #         max_score += question.points
+# #         field = f'{question.pk}'
+# #
+# #         if question.type == 'text':
+# #             text = (request.POST.get(field) or '').strip()
+# #             correct = (request.POST.get(field) or '').strip().lower()
+# #             is_correct = bool(correct and text.lower() == correct)
+# #             AttemptAnswer.objects.update_or_create(
+# #                 attempt=attempt, question=question,
+# #                 defaults={
+# #                     'text_answer': text,
+# #                     'correct': is_correct,
+# #                     'points_awarded': question.points if is_correct else 0,
+# #                 },
+# #             )
+# #             if is_correct:
+# #                 score += question.points
+# #         elif question.type == 'single':
+# #             opt_id = request.POST.get(field)
+# #             opt = question.options.filter(pk=opt_id, is_correct=True).first() if opt_id else None
+# #             is_correct = bool(opt)
+# #             AttemptAnswer.objects.update_or_create(
+# #                 attempt=attempt, question=question,
+# #                 defaults={
+# #                     'selected_option_id': opt_id if opt_id else None,
+# #                     'is_correct': is_correct,
+# #                     'points_awarded': question.points if is_correct else 0,
+# #                 },
+# #             )
+# #             if is_correct:
+# #                 score += question.points
+# #         elif question.type == 'multiple':
+# #             ids = request.POST.get(field)
+# #             selected = set(int(x) for x in ids if x.isdigit())
+# #             correct_ids = set(question.options.filter(is_correct=True).values_list('pk', flat=True))
+# #             is_correct = selected == correct_ids and bool(correct_ids)
+# #             AttemptAnswer.objects.update_or_create(
+# #                 attempt=attempt, question=question,
+# #                 defaults={
+# #                     'text_answer': ','.join(str(x) for x in sorted(selected)),
+# #                     'is_correct': is_correct,
+# #                     'points_awarded': question.points if is_correct else 0,
+# #                 },
+# #             )
+# #             if is_correct:
+# #                 score += question.points
+# #
+# #     attempt.score = score
+# #     attempt.max_score = max_score
+# #     attempt.passed = max_score > 0 and (score / max_score * 100) >= quiz.pass_score
+# #     attempt.status = QuizAttempt.Status.COMPLETED
+# #     attempt.completed_at = timezone.now()
+# #     attempt.save()
+# #     messages.success(request, f"Результат: {score} / {max_score}")
+# #     return redirect('onlinecourse:my_attempts', attempt_pk=attempt.pk)
+#
+#
+# @login_required
+# def attempt_answer_list(request, attempt_pk):
+#     """Ответы студента на одну попытку. Видят: сам студент, автор курса, админ."""
+#     attempt = get_object_or_404(
+#         QuizAttempt.objects.select_related(
+#             'quiz__lesson__module__course__author',
+#             'student',
+#         ),
+#         pk=attempt_pk,
+#     )
+#     quiz = attempt.quiz
+#     course = attempt.quiz.lesson.module.course
+#
+#     # ---- права ----
+#     role = get_role(request.user)
+#     is_student = request.user == attempt.student
+#     is_owner = role == 'admin' or (role == 'teacher' and course.author_id == request.user.pk)
+#     if not (is_student or is_owner):
+#         raise Http404
+#     # is_owner = (
+#     #         request.user == course.author
+#     #         or getattr(request.user, 'role', None) == User.Roles.ADMIN
+#     # )
+#     # if not (is_student or is_owner):
+#     #     raise Http404
+#
+#     # ---- ответы ----
+#     answers = (
+#         attempt.answers
+#         .select_related('question', 'selected_option')
+#         .prefetch_related('question__options')
+#         .order_by('question__order')
+#     )
+#
+#     # ---- показывать ли правильные ----
+#     # правильные — только если попытка завершена и попытки закончились
+#     attempts_used = QuizAttempt.objects.filter(
+#         quiz=attempt.quiz, student=attempt.student,
+#         status=QuizAttempt.Status.COMPLETED,
+#     ).count()
+#     attempts_left = (
+#         0 if (attempt.quiz.max_attempts and attempts_used >= attempt.quiz.max_attempts)
+#         else (None if attempt.quiz.max_attempts == 0
+#               else attempt.quiz.max_attempts - attempts_used)
+#     )
+#     show_correct = (
+#             attempt.status == QuizAttempt.Status.COMPLETED
+#             and (attempts_left == 0 or attempt.quiz.max_attempts == 0)
+#     )
+#
+#     return render_by_role(request, 'attempt_answer_list', {
+#         'attempt': attempt,
+#         'course': course,
+#         'quiz': attempt.quiz,
+#         'answers': answers,
+#         'show_correct': show_correct,
+#         'is_student': is_student,
+#         'is_owner': is_owner,
+#         'title': f"Ответы: {attempt.quiz.lesson.name}",
+#     })

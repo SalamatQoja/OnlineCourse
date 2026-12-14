@@ -8,20 +8,20 @@
             <article class="lesson-detail-title-row">
                 <div class="lesson-detail-title">
                     <img src="/static/images/book-logo1.png" width="25" height="20">
-                    <h2 style="color: #595555">Контент уроке: <span
+                    <h2 style="color: #595555;font-size:1.2em ">Контент уроке: <span
                             style="color: green">{{ content.lesson.name }}</span></h2>
                 </div>
                 <div class="lesson-detail-actions">
+                    <a href="{% url 'onlinecourse:assignment_create' lesson_pk=lesson.pk %}"
+                       class="lp-btn lp--btn-small">+Задания</a>
                     {% if is_owner %}
                     <hr>
                     <a href="{% url 'onlinecourse:lesson_content_edit' lesson.pk %}"
                        class="btn btn-primary btn-sm">
-                        {% if content %}<span style="color: green">✏️Редактировать</span>
+                        {% if content %}<span style="color: green">✏️</span>
                         {% else %} <span
                             class="lesson-detail-content-add">+ Добавить контент</span>
                         {% endif %}
-
-
                     </a>
                     {% if content %}
                     <form action="{% url 'onlinecourse:lesson_content_delete' lesson.pk %}"
@@ -31,17 +31,8 @@
                         <button class="teacher-courses-remove-btn" type="submit"></button>
                     </form>
                     {% endif %}
-
-                    {% for lesson in module.lessons.all %}
-                    {% if lesson.type == 'quiz' %}
-                    <a href="{% url 'onlinecourse:quiz_question' lesson_pk=lesson.pk %}">+ Вопрос</a>
-
-                    {% endif %}
-                    {% endfor %}
+                    
                     {% if is_owner and lesson.type == 'quiz' %}
-
-                    <a href="{% url 'onlinecourse:quiz_detail' lesson_pk=lesson.pk %}"
-                       class="quiz-list-btn-secondary">⚙️ Управление квизом</a>
                     <a href="{% url 'onlinecourse:quiz_question' lesson_pk=lesson.pk %}"
                        class="lesson_create-save">+ Добавить вопрос</a>
                     {% endif %}
@@ -50,7 +41,7 @@
 
             {% if content %}
             <div class="lesson-detail-content-row">
-                <div class="lesson-detail-content-item">
+                <div class="lesson-detail-content-item-video-file">
                     {% if content.video_url %}
                     <header class="lesson-detail-content-title">
                         <img src="/static/images/video-logo.png" width="25" height="20">
@@ -63,17 +54,7 @@
                     </div>
                     {% endif %}
                 </div>
-                <div class="lesson-detail-content-item">
-
-                    {% if content.text_body %}
-                    <header class="lesson-detail-content-title">
-                        <img src="/static/images/text-logo.png" width="35" height="30">
-                        <h3 style="color: #5e5c5c">Текст</h3>
-                    </header>
-                    <article style="margin-left: 20px">{{ content.text_body|linebreaks }}</article>
-                    {% endif %}
-                </div>
-                <div class="lesson-detail-content-item">
+                <div class="lesson-detail-content-item-video-file">
 
                     {% if content.file %}
                     <header class="lesson-detail-content-title">
@@ -84,6 +65,16 @@
                     {% endif %}
                     {% else %}
                     <p style="color:#999;">Контент ещё не добавлен.</p>
+                    {% endif %}
+                </div>
+                <div class="lesson-detail-content-item-text">
+
+                    {% if content.text_body %}
+                    <header class="lesson-detail-content-title-text">
+                        <img src="/static/images/text-logo.png" width="35" height="30">
+                        <h3 style="color: #5e5c5c">Текст</h3>
+                    </header>
+                    <article style="margin-left: 20px">{{ content.text_body|linebreaks }}</article>
                     {% endif %}
                 </div>
             </div>

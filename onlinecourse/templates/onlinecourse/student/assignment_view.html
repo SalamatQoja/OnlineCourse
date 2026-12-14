@@ -1,0 +1,139 @@
+{% extends "onlinecourse/student/layout.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block student_content %}
+
+<div class="assignment-view-page">
+    <main class="assignment-view-container">
+        <header class="quiz-list-title" style="margin-top: 5px">
+            <img src="/static/images/status-logo.jpg" width="22" height="20">
+            <h2 style="color: #4e4848;font-size: 1.26em;position: absolute;left: 385px">{{ assignment.title }}</h2>
+        </header>
+        <div class="qp-card">
+            <dl class="qp-info">
+                <div>
+                    <dt>
+                        <img src="{% static 'images/course-logo2.png' %}" width="22" height="20" alt="Уроки">
+                        Курс
+                    </dt>
+                    <dd>{{ course.course_name }}</dd>
+                </div>
+                <div>
+                    <dt>
+                        <img src="{% static 'images/lesson-logo.png' %}" width="22" height="20" alt="Уроки">
+                        Урок
+                    </dt>
+                    <dd>{{ lesson.name }}</dd>
+                </div>
+                <div>
+                    <dt>
+                        <img src="{% static 'images/max-order-logo.png' %}" width="22" height="20" alt="Уроки">
+                        Максимальный балл
+                    </dt>
+                    <dd>{{ assignment.max_score }}</dd>
+                </div>
+                <div>
+                    <dt>
+                        <img src="{% static 'images/write-logo4.png' %}" width="22" height="20" alt="Уроки">
+                        Назначено
+                    </dt>
+                    <dd>{{ assignment.created_at|date:"d.m.Y H:i" }}</dd>
+                </div>
+                <div>
+                    <dt>
+                        <img src="{% static 'images/pencil-logo.png' %}" width="14" height="14" alt="Уроки">
+                        Срок сдачи
+                    </dt>
+                    <dd>
+                        {% if assignment.due_at %}
+                        {{ assignment.due_at|date:"d.m.Y H:i" }}
+                        {% else %}
+                        без срока
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt style="width:120px;border-bottom: dashed;border-bottom-color: green;padding-bottom: 5px;color: #6a5cff;font-weight: 600">
+                        Формат ответа
+                    </dt>
+                    <dd style="width:140px;padding: 3px 2px;background-color: #bbf3e9;border-radius: 8px;color: #605959;margin-top: 5px">
+                        {{ assignment.get_submission_type_display }}
+                    </dd>
+                </div>
+            </dl>
+            <p class="ap-description">{{ assignment.description|linebreaksbr }}</p>
+        </div>
+
+        <h2>Мой ответ</h2>
+
+        {% if submission %}
+        <div class="qp-card">
+            <dl class="qp-info">
+                <div>
+                    <dt>Статус</dt>
+                    <dd><span class="qp-badge st-{{ submission.status }}">{{ submission.get_status_display }}</span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Сдано</dt>
+                    <dd>
+                        {{ submission.submitted_at|date:"d.m.Y H:i" }}
+                        {% if submission.is_late %}
+                        <br><span class="qp-late">после срока</span>
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Оценка</dt>
+                    <dd>
+                        {% if submission.status == 'graded' %}
+                        {{ submission.grade }} / {{ assignment.max_score }} ({{ submission.percent }}%)
+                        {% else %}
+                        —
+                        {% endif %}
+                    </dd>
+                </div>
+            </dl>
+
+            {% if submission.text_answer %}
+            <div class="ap-answer">{{ submission.text_answer|linebreaksbr }}</div>
+            {% endif %}
+
+            {% if submission.file %}
+            <p>📎 <a href="{{ submission.file.url }}" target="_blank" rel="noopener">{{ submission.file_name }}</a></p>
+            {% endif %}
+
+            {# комментарий показываем только после проверки; при пересдаче он скрыт до новой проверки #}
+            {% if submission.status == 'graded' or submission.status == 'returned' %}
+            {% if submission.commentary %}
+            <div class="ap-feedback">
+                <h3>Комментарий учителя</h3>
+                {{ submission.commentary|linebreaksbr }}
+                {% if submission.graded_at %}
+                <br><small>Проверено: {{ submission.graded_at|date:"d.m.Y H:i" }}</small>
+                {% endif %}
+            </div>
+            {% endif %}
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="project-list-not-report">
+            <img src="{% static 'images/not report2.jpg' %}" width="50" height="43" alt="Модули">
+            <p class="qp-empty">Вы ещё не сдавали это задание.</p>
+        </div>
+        {% endif %}
+
+        <div class="qp-footer">
+            {% if can_submit %}
+            <a href="{% url 'onlinecourse:submission_edit' assignment_pk=assignment.pk %}" class="qp-btn">
+                {% if submission %}Изменить ответ{% else %}Сдать задание{% endif %}
+            </a>
+            {% elif not submission %}
+            <span class="qa-warn">Срок сдачи истёк.</span>
+            {% endif %}
+            <a href="{% url 'onlinecourse:my_assignments' %}" class="qp-btn qp-btn--ghost">Мои задания</a>
+        </div>
+    </main>
+</div>
+{% endblock %}

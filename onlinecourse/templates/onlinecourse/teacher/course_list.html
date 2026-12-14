@@ -8,7 +8,7 @@
             <div class="teacher-courses-list-page-header">
                 <div class="teacher-courses-list-title">
                     <img src="/static/images/list2.png" width="30" height="20">
-                    <h2 style="color: #5c5a5a">Все курсы</h2>
+                    <h2 style="color: #5c5a5a;font-size: 1.26em">Все курсы</h2>
                 </div>
                 <div class="teacher-courses-list-search-row">
                     {% if request.user == course.author %}
@@ -40,17 +40,17 @@
                         </div>
                         <div class="teacher-courses-list-card-title">
                             <img src="/static/images/status-logo.jpg" alt="Нет изображения" width="18" height="19">
-                            <p class="teacher-courses-list-status-cell">Статус
+                            <p class="teacher-courses-list-status-cell" style="font-size: 0.88em">Статус
                                 <img src="{% static 'images/statuses/' %}{{ course.status|lower }}.png"
                                      alt="{{ course.get_status_display }}"
                                      class="status-icon"
                                      title="{{ course.get_status_display }}"
-                                     style="width: 30px" height="28px">
+                                     style="width: 30px" height="26px">
                                 {{ course.get_status_display }}</p>
                         </div>
                         <div class="teacher-courses-list-card-title">
-                            <img src="/static/images/category-logo.png" alt="Нет изображения" width="19" height="19">
-                            <p> Категорий:
+                            <img src="/static/images/category-logo.png" alt="Нет изображения" width="19" height="17">
+                            <p style="font-size: 0.88em"> Категорий:
                                 {% for cat in course.categories.all %}
                                 <a href="{{ cat.get_absolute_url }}">{{ cat.name }}</a>
                                 {% if not forloop.last %},
@@ -59,19 +59,19 @@
                         </div>
                         <div class="teacher-courses-list-card-title">
                             <img src="/static/images/price-logo.jpg" alt="Нет изображения" width="26" height="25">
-                            <p>Цена: {% if course.price > 0 %}{{ course.price }} сум
+                            <p style="font-size: 0.88em">Цена: {% if course.price > 0 %}{{ course.price }} сум
                                 {% else %}Бесплатно
                                 {% endif %}</p>
 
                         </div>
 
                         {% if request.user == course.author or request.user.role == 'admin' %}
-                        <a href="{% url 'onlinecourse:course_enrollments' course.slug %}"
+                        <a href="{% url 'onlinecourse:course_enrollments' course.slug %}" style="font-size: 0.88em"
                            class="student-enrollment-btn">Кто записался ({{ course.enrollments.count }})
                         </a>
                         {% endif %}
                         <div class="teacher-courses-list-actions">
-                            <a href="{% url 'onlinecourse:course_detail' course.slug %}"
+                            <a href="{% url 'onlinecourse:course_detail' course.slug %}" style="font-size: 0.9em"
                                class="teacher-courses-open-btn">Открыть</a>
                             {% if request.user == course.author %}
                             <div class="teacher-courses-list-actions-item">

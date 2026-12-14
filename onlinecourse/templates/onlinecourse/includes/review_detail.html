@@ -1,0 +1,166 @@
+{% load static %}
+<div class="review-detail-page">
+    <main class="review-detail-contaoner" style="width: 98%;margin: 0 auto">
+        <nav class="qp-crumbs">
+            <a href="{% url 'onlinecourse:review_list' %}">Отзывы</a> ›
+            <strong>{{ review.course.course_name }}</strong>
+        </nav>
+        <header class="lesson-list-title">
+            <img src="{% static 'images/otziv-logo.png' %}" width="24" height="22" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em"> Отзыв студента</h2>
+        </header>
+
+        <div class="qp-card">
+            <dl class="qp-info">
+                <div>
+                    <dt>
+                        <img src="{% static 'images/person1.png' %}" width="21" height="18" alt="Уроки">
+                        Студент
+                    </dt>
+                    <dd>{{ review.student.get_full_name|default:review.student.username }}</dd>
+                </div>
+                <div>
+                    <dt>
+                        <img src="{% static 'images/course-logo2.png' %}" width="21" height="18" alt="Уроки">
+                        Курс
+                    </dt>
+                    <dd><a href="{{ review.course.get_absolute_url }}">{{ review.course.course_name }}</a></dd>
+                </div>
+                <div>
+                    <dt>
+                        <img src="{% static 'images/grades-logo.jpg' %}" width="21" height="18" alt="Уроки">
+
+                        Оценка
+                    </dt>
+                    <dd>
+                        <span class="rv-stars-view">{{ review.stars_on }}<span class="off">{{ review.stars_off }}</span></span>
+                        {{ review.rating }}/5
+                    </dd>
+                </div>
+                <div>
+                    <dt>
+                        <img src="{% static 'images/status-logo.jpg' %}" width="19" height="16" alt="Уроки">
+                        Статус
+                    </dt>
+                    <dd><span class="rv-badge rv-st-{{ review.status }}">{{ review.get_status_display }}</span></dd>
+                </div>
+                <div>
+                    <dt>
+                        <img src="{% static 'images/calendar-logo.png' %}" width="19" height="16" alt="Уроки">
+                        Создан
+                    </dt>
+                    <dd>{{ review.created_at|date:"d.m.Y H:i" }}</dd>
+                </div>
+                <div>
+                    <dt>
+                        <img src="{% static 'images/calendar-logo.png' %}" width="19" height="16" alt="Уроки">
+                        Изменён
+                    </dt>
+                    <dd>{{ review.updated_at|date:"d.m.Y H:i" }}</dd>
+                </div>
+            </dl>
+
+            {% if review.is_flagged %}
+            <div class="rv-flagbox">🚩 <strong>Жалоба учителя:</strong> {{ review.flag_reason }}</div>
+            {% endif %}
+
+            <h3 style="color: #5c5a5a">
+                <img src="{% static 'images/view-left-logo.png' %}" width="19" height="16" alt="Уроки">
+                Текст отзыва</h3>
+            {% if review.text %}
+            <div class="ap-answer">{{ review.text|linebreaksbr }}</div>
+            {% else %}
+            <p class="qp-empty">Без текста — только оценка.</p>
+            {% endif %}
+
+            {% if review.moderated_at %}
+            <p class="qa-meta">
+                Проверил: {{ review.moderated_by.get_full_name|default:review.moderated_by.username }},
+                {{ review.moderated_at|date:"d.m.Y H:i" }}.
+                {% if review.moderation_note %}Комментарий: {{ review.moderation_note }}{% endif %}
+            </p>
+            {% endif %}
+        </div>
+
+        {% if review.teacher_reply %}
+        <div class="rv-reply">
+            <h4>Ответ учителя</h4>
+            {{ review.teacher_reply|linebreaksbr }}
+            {% if review.replied_at %}
+            <br><small>{{ review.replied_at|date:"d.m.Y H:i" }}</small>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {# ---------- учитель: ответить или пожаловаться (удалять отзывы он не может) ---------- #}
+        {% if can_reply %}
+        <form method="post" class="ap-form qp-card rv-panel" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reply">
+            <h3>{% if review.teacher_reply %}
+                Изменить ответ
+                {% else %}
+                Ответить студенту{% endif %}</h3>
+            <div class="ap-field">
+                {{ reply_form.teacher_reply }}
+                {% if reply_form.teacher_reply.errors %}
+                <span class="ap-error">{{ reply_form.teacher_reply.errors.0 }}</span>
+                {% endif %}
+                <small>Ответ увидят все на странице курса.</small>
+            </div>
+            <button type="submit" class="qp-btn">Опубликовать ответ</button>
+        </form>
+        {% endif %}
+
+        {% if can_flag %}
+        <form method="post" class="ap-form qp-card rv-panel">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="flag">
+            <h3>Пожаловаться администратору</h3>
+            <div class="ap-field">
+            <textarea name="flag_reason" rows="3" maxlength="1000"
+                      placeholder="Например: оскорбления, спам, отзыв не о курсе…"></textarea>
+                <small>Решение о блокировке принимает администратор.</small>
+            </div>
+            <button type="submit" class="qp-btn qp-btn--ghost">🚩 Отправить жалобу</button>
+        </form>
+        {% endif %}
+
+        {% if role == 'admin' %}
+        <form method="post" action="{% url 'onlinecourse:review_moderate' review_pk=review.pk %}"
+              class="ap-form qp-card rv-panel">
+            {% csrf_token %}
+            <h3>Модерация</h3>
+            <div class="ap-field">
+                <label for="moderation_note">
+                    <img src="{% static 'images/pencil-logo.png' %}" width="17" height="15" alt="Уроки">
+                    Комментарий</label>
+                <textarea name="moderation_note" id="moderation_note" rows="3" maxlength="1000"></textarea>
+                <small>Обязателен при блокировке: студент увидит причину.</small>
+            </div>
+            <div class="qp-footer">
+                {% if review.status == 'blocked' %}
+                <button type="submit" name="action" value="publish" class="qp-btn">✓ Разблокировать</button>
+                {% else %}
+                <button type="submit" name="action" value="block" class="qp-btn qp-btn--danger">⛔ Заблокировать</button>
+                {% endif %}
+                {% if review.is_flagged %}
+                <button type="submit" name="action" value="dismiss_flag" class="qp-btn qp-btn--ghost">Снять жалобу
+                </button>
+                {% endif %}
+            </div>
+        </form>
+
+        <form method="post" action="{% url 'onlinecourse:review_delete' review_pk=review.pk %}"
+              class="rv-panel"
+              onsubmit="return confirm('Удалить отзыв окончательно? Это нельзя отменить.');">
+            {% csrf_token %}
+            <button type="submit" class="qp-btn qp-btn--danger">🗑 Удалить окончательно</button>
+        </form>
+        {% endif %}
+
+        <div class="qp-footer">
+            <a href="{% url 'onlinecourse:review_list' %}" class="qp-btn qp-btn--ghost">← Все отзывы</a>
+        </div>
+    </main>
+</div>

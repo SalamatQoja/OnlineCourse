@@ -1,58 +1,77 @@
 {% extends "onlinecourse/student/layout.html" %}
 {% load static %}
+{% block title %}{{ title }}{% endblock %}
 
 {% block student_content %}
+<link rel="stylesheet" href="{% static 'css/quiz_pages.css' %}">
 
-<nav style="font-size:14px;color:#666;margin-bottom:15px;">
-    <a href="{{ lesson.module.course.get_absolute_url }}">{{ lesson.module.course.course_name }}</a> ›
-    <a href="{{ lesson.get_absolute_url }}">{{ lesson.name }}</a> ›
-    <strong>Тест</strong>
-</nav>
+<div class="quiz-detail-for-student">
+    <main class="quiz-detail-for-student-contaioner">
+        <header class="quiz-list-title" style="margin-top: 5px">
+            <img src="/static/images/status-logo.jpg" width="20" height="20">
+            <h2 style="color: #4e4848;font-size: 1.2em;position: absolute;left: 385px">{{ title }}</h2>
+        </header>
 
-<h1>{{ lesson.name }}</h1>
+        <div class="qp-card">
+            {% if quiz.description %}
+            <p>{{ quiz.description|linebreaksbr }}</p>
+            {% endif %}
 
-<div style="background:#f8f9fa;padding:15px;border-radius:8px;margin-bottom:20px;">
-    <p><strong>Описание:</strong> {{ quiz.description|default:"—"|linebreaksbr }}</p>
-    <p><strong>Вопросов:</strong> {{ quantity_quiz }}</p>
-    <p><strong>Проходной балл:</strong> {{ quiz.pass_score }}%</p>
-    <p>
-        <strong>Попытки:</strong>
-        {% if quiz.max_attempts %}
-        {{ attempts_used }} / {{ quiz.max_attempts }}
-        (осталось {{ attempts_left }})
-        {% else %}
-        без ограничений (сделано {{ attempts_used }})
+            <dl class="qp-info">
+                <div>
+                    <dt>Вопросов</dt>
+                    <dd>{{ quantity_quiz }}</dd>
+                </div>
+                <div>
+                    <dt>Время</dt>
+                    <dd>{% if quiz.time_limit_minutes %}{{ quiz.time_limit_minutes }} мин
+                        {% else %}без ограничений
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Попытки</dt>
+                    <dd>
+                        {% if quiz.max_attempts %}использовано {{ attempts_used }} из {{ quiz.max_attempts }}
+                        {% else %}без ограничений
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Оценка «5»</dt>
+                    <dd>от {{ quiz.grade5_min }}%</dd>
+                </div>
+                <div>
+                    <dt>Оценка «4»</dt>
+                    <dd>от {{ quiz.grade4_min }}%</dd>
+                </div>
+                <div>
+                    <dt>Оценка «3» (проходной)</dt>
+                    <dd>от {{ quiz.pass_score }}%</dd>
+                </div>
+            </dl>
+        </div>
+
+        {% if active_attempt %}
+        <p>У вас есть незавершённая попытка.</p>
+        <a href="{% url 'onlinecourse:quiz_attempt' quiz_pk=quiz.pk %}" class="qp-btn">Продолжить попытку</a>
+        {% elif can_start %}
+        {% if quiz.time_limit_minutes %}
+        <p>Таймер запустится после нажатия кнопки.</p>
         {% endif %}
-    </p>
-    <p>
-        <strong>Время:</strong>
-        {% if quiz.time_limit_minutes %} {{ quiz.time_limit_minutes }} мин
-        {% else %} без ограничений {% endif %}
-    </p>
+        {# Начало попытки — только POST: случайное открытие страницы ничего не запускает #}
+        <form method="post" action="{% url 'onlinecourse:quiz_attempt' quiz_pk=quiz.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="qp-btn">Начать тест</button>
+        </form>
+        {% else %}
+        <p class="qa-warn">Попытки закончились.</p>
+        {% endif %}
+
+        <div class="qp-footer">
+            <a href="{% url 'onlinecourse:my_attempts' %}" class="qp-btn qp-btn--ghost">Мои тесты</a>
+        </div>
+    </main>
 </div>
-
-{% if best_submission %}
-<div style="background:#e8f5e9;padding:12px;border-radius:8px;margin-bottom:20px;">
-    <strong>Ваш лучший результат:</strong>
-    {{ best_submission.score }} / {{ best_submission.max_score }}
-    ({{ best_submission.percent }}%)
-    {% if best_submission.passed %}
-    <span style="color:green;">✅ пройдено</span>
-    {% else %}
-    <span style="color:#c00;">❌ не пройдено</span>
-    {% endif %}
-</div>
-{% endif %}
-
-{% if can_attempt %}
-<form method="post" action="{% url 'onlinecourse:quiz_start' lesson.pk %}">
-    {% csrf_token %}
-    <button type="submit" class="btn btn-primary">
-        {% if active_submission %}▶ Продолжить{% else %}▶ Начать тест{% endif %}
-    </button>
-</form>
-{% else %}
-<p style="color:#c00;">Попытки закончились.</p>
-{% endif %}
-
 {% endblock %}
+

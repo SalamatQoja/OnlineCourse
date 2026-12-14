@@ -6,8 +6,8 @@
     <div class="module-list-container">
         <main class="module-list-main-inner">
             <header class="module-list-title">
-                <img src="{% static 'images/module-logo.jpg' %}" width="60" height="45" alt="Модули">
-                <h2>{{ title|default:"Модули моих курсов" }}</h2>
+                <img src="{% static 'images/module-logo.jpg' %}" width="30" height="25" alt="Модули">
+                <h2 style="color: #4e4848;font-size: 1.2em">{{ title|default:"Модули моих курсов" }}</h2>
             </header>
 
             <div class="module-list-card-row">
@@ -15,7 +15,8 @@
                 <section class="course-card">
                     <div class="course-card__head">
                         <h3 class="course-card__title">
-                            <a href="{{ course.get_absolute_url }}">{{ course.course_name }}</a>
+                            <a href="{{ course.get_absolute_url }}"
+                               style="font-size: 0.9em">{{ course.course_name }}</a>
                             <small>({{ course.modules.count }} модулей)</small>
                         </h3>
 
@@ -24,7 +25,8 @@
                                 aria-expanded="false"
                                 aria-controls="modules-{{ course.pk }}"
                                 data-show="Показать модули"
-                                data-hide="Скрыть модули">
+                                data-hide="Скрыть модули"
+                                style="font-size: 0.87em">
                             <span class="toggle-btn__text">Показать модули</span>
                             <span class="toggle-btn__arrow">▾</span>
                         </button>
@@ -46,7 +48,7 @@
 
                                     {% if request.user == course.author %}
                                     <a href="{% url 'onlinecourse:module_update' module.pk %}"
-                                       title="Редактировать">✏️</a>
+                                       title="Редактировать" style="margin-left: 10px">✏️</a>
 
                                     <form action="{% url 'onlinecourse:module_delete' module.pk %}"
                                           method="post"

@@ -1,0 +1,67 @@
+{% extends "onlinecourse/student/layout.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block student_content %}
+
+<div class="submission-form-page">
+    <main class="submission-form-container">
+        <nav class="qp-crumbs">
+            <a href="{{ course.get_absolute_url }}">{{ course.course_name }}</a> ›
+            <a href="{% url 'onlinecourse:assignment_view' assignment_pk=assignment.pk %}">{{ assignment.title }}</a> ›
+            <strong>Сдача</strong>
+        </nav>
+        <header class="lesson-list-title"
+                style="display: flex;flex-direction: row;align-items: center;margin-left: 5px;border-bottom: dashed;border-bottom-color: #aeabab;margin-bottom: 5px">
+            <img src="{% static 'images/task-logo.png' %}" width="22" height="20" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em;margin-left: -5px">{{ assignment.title }}</h2>
+        </header>
+        <div class="qp-card">
+            <p class="ap-description">{{ assignment.description|linebreaksbr }}</p>
+            <p class="qa-meta">
+                Формат ответа: {{ assignment.get_submission_type_display }}
+                · Максимальный балл: {{ assignment.max_score }}
+                {% if assignment.due_at %}
+                · Срок: {{ assignment.due_at|date:"d.m.Y H:i" }}
+                {% endif %}
+            </p>
+        </div>
+
+        {% if submission and submission.status == 'returned' and submission.commentary %}
+        <div class="ap-feedback">
+            <h3>Учитель вернул работу на доработку</h3>
+            {{ submission.commentary|linebreaksbr }}
+        </div>
+        {% endif %}
+
+        {# enctype="multipart/form-data" обязателен: без него файл не загрузится #}
+        <form method="post" enctype="multipart/form-data" class="ap-form qp-card" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="ap-error">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            {% for field in form %}
+            <div class="ap-field">
+                <label for="{{ field.id_for_label }}">
+                    <img src="/static/images/write-logo4.png" width="20" height="18">
+                    {{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}
+                <span class="ap-error">{{ field.errors.0 }}</span>
+                {% endif %}
+            </div>
+            {% endfor %}
+
+            <small>Файлы: pdf, doc, docx, txt, zip, jpg, png и др., до 10 МБ.</small>
+
+            <div class="qp-footer">
+                <button type="submit" class="qp-btn">Отправить</button>
+                <a href="{% url 'onlinecourse:assignment_view' assignment_pk=assignment.pk %}"
+                   class="qp-btn qp-btn--ghost">Отмена</a>
+            </div>
+        </form>
+    </main>
+</div>
+{% endblock %}

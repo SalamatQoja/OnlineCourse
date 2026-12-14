@@ -5,10 +5,10 @@
 <div class="my-progress-list">
     <main class="my-progress-list-container">
         <header class="quiz-list-title" style="margin-top: 5px">
-            <img src="/static/images/my-quiz-list-logo.png" width="40" height="30">
-            <h2 style="color: #4e4848">Мои прогресс</h2>
+            <img src="/static/images/my-quiz-list-logo.png" width="30" height="25">
+            <h2 style="color: #4e4848;font-size: 1.26em;position: absolute;left: 390px">Мои прогресс</h2>
         </header>
-        <table cellpadding="10" style="width:100%">
+        <table style="width:100%" class="data-table">
             <thead>
             <tr style="background:#f4f4f4;">
                 <th>Курс / Модуль</th>
@@ -22,7 +22,7 @@
             </tr>
             </thead>
             <tbody>
-            {% for p in progresses %}
+            {% for p in page_obj %}
             <tr>
                 <td>
                     {{ p.lesson.module.course.course_name }}<br>
@@ -56,6 +56,23 @@
             {% endfor %}
             </tbody>
         </table>
+        {% if page_obj.has_other_pages %}
+        <div class="client-page-pagination">
+            {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}" class="client-pagination-previous"> <img
+                    src="/static/images/previous.png"
+                    height="30px"></a>
+            {% endif %}
+
+            <span style="color: #5c5a5a">Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+
+            {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}" class="client-pagination-next"><img
+                    src="/static/images/next-logo.png"
+                    height="30px"></a>
+            {% endif %}
+        </div>
+        {% endif %}
     </main>
 </div>
 {% endblock %}

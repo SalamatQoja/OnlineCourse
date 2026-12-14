@@ -1,0 +1,76 @@
+{% extends "onlinecourse/student/layout.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block student_content %}
+<link rel="stylesheet" href="{% static 'css/quiz_pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/assignment_pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/review_pages.css' %}">
+
+<div class="review-form-page">
+    <main style="width: 98%;margin: 0 auto">
+        <nav class="qp-crumbs">
+            <a href="{{ course.get_absolute_url }}">{{ course.course_name }}</a> ›
+            <strong>Отзыв</strong>
+        </nav>
+        <header class="lesson-list-title">
+            <img src="{% static 'images/otziv-logo.png' %}" width="24" height="22" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em">Отзыв о курсе «{{ course.course_name }}</h2>
+        </header>
+
+
+        {% if review %}
+        <p>
+            Статус:
+            <span class="rv-badge rv-st-{{ review.status_key }}">{{ review.status_label }}</span>
+        </p>
+        {% if review.status == 'blocked' and review.moderation_note %}
+        <div class="rv-flagbox">Причина блокировки: {{ review.moderation_note }}</div>
+        {% endif %}
+        {% if review.status == 'published' %}
+        <p class="qa-meta">Изменения сразу появятся на странице курса.</p>
+        {% endif %}
+        {% endif %}
+
+        <form method="post" class="ap-form qp-card" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="ap-error">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <div class="ap-field">
+                <label>Ваша оценка</label>
+                <div class="rv-stars">
+                    {% for value, label in rating_choices %}
+                    <input type="radio" id="star{{ value }}" name="rating" value="{{ value }}"
+                           {% if form.rating.value|stringformat:"s" == value|stringformat:"s" %}checked{% endif %}>
+                    <label for="star{{ value }}" title="{{ label }}">★</label>
+                    {% endfor %}
+                </div>
+                {% if form.rating.errors %}
+                <span class="ap-error">{{ form.rating.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div class="ap-field">
+                <label for="{{ form.text.id_for_label }}">Ваш отзыв</label>
+                {{ form.text }}
+                {% if form.text.errors %}
+                <span class="ap-error">{{ form.text.errors.0 }}</span>
+                {% endif %}
+                <small>До 2000 символов. Отзыв сразу появится на странице курса.</small>
+            </div>
+
+            <div class="qp-footer">
+                <button type="submit" name="action" value="submit" class="qp-btn">Отправить отзыв</button>
+                {% if allow_draft %}
+                <button type="submit" name="action" value="draft" class="qp-btn qp-btn--ghost">Сохранить черновик
+                </button>
+                {% endif %}
+                <a href="{% url 'onlinecourse:my_reviews' %}" class="qp-btn qp-btn--ghost">Отмена</a>
+            </div>
+        </form>
+    </main>
+</div>
+{% endblock %}

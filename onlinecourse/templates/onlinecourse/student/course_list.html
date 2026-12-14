@@ -6,7 +6,6 @@
 
 <div class="teacher-courses-list-page">
     <div class="teacher-courses-list-container">
-
         <div class="teacher-courses-list-main">
             <div class="teacher-courses-list-page-header">
                 <div class="teacher-courses-list-title">
@@ -67,8 +66,25 @@
                                 {% endif %}</p>
                         </div>
                         <div class="teacher-courses-list-actions">
+                            {% if request.user.role != 'student' or course.id in enrolled_ids %}
                             <a href="{% url 'onlinecourse:course_detail' course.slug %}"
-                               class="teacher-courses-open-btn">Открыть</a>
+                               class="teacher-courses-open-btn">
+                                Открыть
+                            </a>
+                            {% endif %}
+
+                            {% if request.user.role == 'student' and course.id not in enrolled_ids %}
+                            <a href="{% url 'onlinecourse:enrollment_create' course.slug %}"
+                               class="student-enrollment-btn">
+                                Записаться
+                            </a>
+                            {% endif %}
+
+                            {% if request.user.role == 'student' and course.id in enrolled_ids %}
+                            <span class="already-enrolled" style="color:green;"><img src="/static/images/active-status.png" width="18" height="18">
+                                Вы записаны</span>
+                            {% endif %}
+
                             {% if request.user == course.author %}
                             <div class="teacher-courses-list-actions-item">
                                 <a href="{% url 'onlinecourse:course_update' course.slug %}"
@@ -80,13 +96,6 @@
                                     <button class="teacher-courses-remove-btn" type="submit"></button>
                                 </form>
                             </div>
-                            {% endif %}
-                            {% if request.user.role == 'student' %}
-                            {% if not course.enrollments.all|length %}
-                            <a href="{% url 'onlinecourse:enrollment_create' course.slug %}"  class="student-enrollment-btn">
-                                Записаться
-                            </a>
-                            {% endif %}
                             {% endif %}
                         </div>
                     </div>

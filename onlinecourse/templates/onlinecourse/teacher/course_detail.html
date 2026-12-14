@@ -13,22 +13,22 @@
                         {% endif %}
                     </article>
                     <div class="course-detail-inform">
-                        <h1 style="color: green">
+                        <h1 style="color: green;height: 26px">
                             <img src="/static/images/registrtaion-logo1.jpg" style="height: 34px">
                             {{ course.course_name}}
                         </h1>
                         <hr>
-                        <p style="color: #434242">
+                        <p style="color: #434242;height:13px ">
                             <img src="/static/images/register.jpg" style="height: 20px">
                             Автор: {{ course.author.get_full_name|default:course.author.username }}</p>
-                        <p style="color: #434242">
+                        <p style="color: #434242;height:13px">
                             <img src="/static/images/language-logo.png" style="height: 20px">
 
                             Язык: {{ course.language }}</p>
-                        <p style="color: #434242">
+                        <p style="color: #434242;height:13px">
                             <img src="/static/images/level-logo.png" style="height: 20px">
                             Уровень: {{ course.get_level_display }}</p>
-                        <p style="color: #434242">
+                        <p style="color: #434242;height:13px">
                             <img src="/static/images/price-logo.jpg" style="height: 20px">
                             Стоимость
                             {% if course.price > 0 %}
@@ -37,7 +37,7 @@
                             Бесплатно
                             {% endif %}
                         </p>
-                        <p style="color: #434242">
+                        <p style="color: #434242;height:13px">
                             <img src="/static/images/status-logo.jpg" style="height: 20px">
                             Статус: {{ course.get_status_display }}</p>
                         <p style="color: #434242">

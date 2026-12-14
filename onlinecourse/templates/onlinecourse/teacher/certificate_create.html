@@ -1,0 +1,86 @@
+{% extends "onlinecourse/teacher/layout.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block teacher_content %}
+
+<div class="qp">
+    <main class="qp-container">
+        <nav class="qp-crumbs">
+            <a href="{% url 'onlinecourse:certificate_list' %}">Сертификаты</a> ›
+            <strong>{{ course.course_name }}</strong>
+        </nav>
+        <header class="lesson-list-title" style="display: flex;flex-direction: row;align-items: center">
+            <img src="{% static 'images/result-logo.png' %}" width="22" height="20" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em;margin-left: -5px;margin-top: 10px">Выдать сертификат</h2>
+        </header>
+        <p class="qa-meta" style="margin-top: -5px">
+            <img src="{% static 'images/course-logo2.png' %}" width="22" height="20" alt="Уроки">
+            Курс: <strong>{{ course.course_name }}</strong></p>
+
+        {% if eligible_count %}
+        <form method="post" class="ap-form qp-card" novalidate>
+            {% csrf_token %}
+            <p>
+                <img src="{% static 'images/write-logo4.png' %}" width="22" height="20" alt="Уроки">
+                Студентов, завершивших курс и ещё без сертификата: <strong>{{ eligible_count }}</strong></p>
+
+            {% if form.non_field_errors %}
+            <div class="ap-error">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <div class="ap-field" style="width: 40%">
+                <label for="{{ form.student.id_for_label }}">
+                    <img src="{% static 'images/person1.png' %}" width="22" height="20" alt="Уроки">
+                    {{ form.student.label }}</label>
+                {{ form.student }}
+                {% if form.student.errors %}
+                <span class="ap-error">{{ form.student.errors.0 }}</span>
+                {% endif %}
+                <small>Номер, дату и PDF система создаёт сама. PDF появится через несколько секунд.</small>
+            </div>
+
+            <div class="qp-footer">
+                <button type="submit" name="action" value="one" class="qp-btn">Выдать сертификат</button>
+                <button type="submit" name="action" value="all" class="qp-btn qp-btn--ghost"
+                        onclick="return confirm('Выдать сертификаты всем ({{ eligible_count }})?');">
+                    Выдать всем ({{ eligible_count }})
+                </button>
+                <a href="{% url 'onlinecourse:certificate_list' %}" class="qp-btn qp-btn--ghost">Отмена</a>
+            </div>
+        </form>
+        {% else %}
+        <div class="qp-card">
+            <p class="qp-empty">
+                Нет студентов, которые завершили этот курс и ещё не получили сертификат.
+            </p>
+            <a href="{% url 'onlinecourse:certificate_list' %}" class="qp-btn qp-btn--ghost">← К списку</a>
+        </div>
+        {% endif %}
+        {% if active_enrollments %}
+        <div class="qp-card">
+            <h3>
+                <img src="{% static 'images/person1.png' %}" width="22" height="20" alt="Уроки">
+                Студенты, которые ещё учатся</h3>
+            <table class="qp-table">
+                <tbody>
+                {% for e in active_enrollments %}
+                <tr>
+                    <td style="color: #5c5a5a">{{ e.student.get_full_name|default:e.student.username }}</td>
+                    <td>
+                        <form method="post"
+                              action="{% url 'onlinecourse:enrollment_complete' course_slug=course.slug enrollment_pk=e.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="qp-btn qp-btn--ghost qp-btn--small">Отметить завершившим
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </main>
+</div>
+{% endblock %}

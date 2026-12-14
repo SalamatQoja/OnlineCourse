@@ -1,0 +1,98 @@
+{% load static %}
+
+<div class="submission-page">
+    <main class="submission-container">
+        <header class="lesson-list-title" style="display: flex;flex-direction: row;align-items: center">
+            <img src="{% static 'images/result-logo.png' %}" width="22" height="20" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em;margin-left: -5px">Проверка: {{ assignment.title }}</h2>
+        </header>
+        <div class="qp-card" style="display: flex;flex-direction: row;gap: 10px;align-items: center">
+            <dl class="qp-info" style="display: flex;flex-direction: column;gap: 5px">
+                <div style="display: flex;flex-direction: row;gap: 5px">
+                    <img src="{% static 'images/person1.png' %}" width="22" height="20" alt="Уроки">
+                    <dd style="color: #5c5a5a">
+                        Студент:{{submission.student.get_full_name|default:submission.student.username }}
+                    </dd>
+                </div>
+                <div style="display: flex;flex-direction: row;gap: 5px">
+                    <img src="{% static 'images/course-logo2.png' %}" width="22" height="20" alt="Уроки">
+                    <dd style="color: #5c5a5a">Курс: {{ course.course_name }}</dd>
+                </div>
+                <div style="display: flex;flex-direction: row;gap: 5px">
+                    <img src="{% static 'images/lesson-logo.png' %}" width="22" height="20" alt="Уроки">
+                    <dd style="color: #5c5a5a">Урок:{{ assignment.lesson.name }}</dd>
+                </div>
+                <div style="display: flex;flex-direction: row;gap: 5px">
+                    <img src="{% static 'images/pencil-logo.png' %}" width="14" height="14" alt="Уроки">
+                    <dd style="color: #5c5a5a">Сдано:
+                        {{ submission.submitted_at|date:"d.m.Y H:i" }}
+                        {% if submission.is_late %}
+                        <br><span class="qp-late">после срока</span>
+                        {% endif %}
+                    </dd>
+                </div>
+                <div style="display: flex;flex-direction: row;gap: 5px">
+                    <img src="{% static 'images/status-logo.jpg' %}" width="14" height="14" alt="Уроки">
+                    <dd style="color: #5c5a5a"><span class="qp-badge st-{{ submission.status }}">Статус:{{ submission.get_status_display }}</span>
+                    </dd>
+                </div>
+                <div style="display: flex;flex-direction: row;gap: 5px">
+                    <dd style="color: #5c5a5a">Максимальный балл: <span style="color: green;font-size: 1em">{{ assignment.max_score }}</span
+                    </dd>
+                </div>
+            </dl>
+            <div>
+                <h3>
+                    <img src="{% static 'images/active-status.png' %}" width="16" height="16" alt="Уроки">
+                    Ответ студента</h3>
+                {% if submission.text_answer %}
+                <div class="ap-answer">{{ submission.text_answer|linebreaksbr }}</div>
+                {% endif %}
+                {% if submission.file %}
+                <p>📎 <a href="{{ submission.file.url }}" target="_blank" rel="noopener">{{ submission.file_name }}</a>
+                </p>
+                {% endif %}
+                {% if not submission.text_answer and not submission.file %}
+                <p class="qp-empty">Ответ пустой.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <form method="post" class="ap-form qp-card" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="ap-error">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <div class="ap-field">
+                <label for="{{ form.grade.id_for_label }}">
+                    <img src="{% static 'images/grades-logo.jpg' %}" width="16" height="16" alt="Уроки">
+                    Оценка (из {{ assignment.max_score }})</label>
+                {{ form.grade }}
+                {% if form.grade.errors %}
+                <span class="ap-error">{{ form.grade.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div class="ap-field">
+                <label for="{{ form.commentary.id_for_label }}">
+                    <img src="{% static 'images/pencil-logo.png' %}" width="14" height="14" alt="Уроки">
+                    Комментарий</label>
+                {{ form.commentary }}
+                {% if form.commentary.errors %}
+                <span class="ap-error">{{ form.commentary.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div class="qp-footer">
+                <button type="submit" name="action" value="grade" class="qp-btn">✓ Сохранить оценку</button>
+                <button type="submit" name="action" value="return" class="qp-btn qp-btn--ghost">
+                    ↩ Вернуть на доработку
+                </button>
+                <a href="{% url 'onlinecourse:assignment_view' assignment_pk=assignment.pk %}"
+                   class="qp-btn qp-btn--ghost">Отмена</a>
+            </div>
+        </form>
+    </main>
+</div>

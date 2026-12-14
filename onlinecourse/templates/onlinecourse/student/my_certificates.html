@@ -1,0 +1,72 @@
+{% extends "onlinecourse/student/layout.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block student_content %}
+<div class="qp">
+    <main class="qp-container">
+        <header class="lesson-list-title" style="display: flex;flex-direction: row;align-items: center">
+            <img src="{% static 'images/result-logo.png' %}" width="21" height="18" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em;margin-left: -5px;margin-top: 15px">Мои сертификаты</h2>
+        </header>
+
+        {% if certificates %}
+        <div class="qp-table-wrap">
+            <table class="qp-table">
+                <thead>
+                <tr>
+                    <th>Курс</th>
+                    <th>Номер</th>
+                    <th>Дата выдачи</th>
+                    <th>PDF</th>
+                    <th>Действия</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for c in certificates %}
+                <tr>
+                    <td>{{ c.course_title }}</td>
+                    <td><span class="cert-number">{{ c.unique_number }}</span></td>
+                    <td>{{ c.issued_at|date:"d.m.Y" }}</td>
+                    <td>
+                        {% if c.is_stuck %}
+                        <span class="cert-badge cert-st-failed">Ошибка</span>
+                        {% else %}
+                        <span class="cert-badge cert-st-{{ c.status }}">{{ c.get_status_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="qp-actions">
+                            {% if c.is_ready %}
+                            <a href="{% url 'onlinecourse:certificate_download' certificate_pk=c.pk %}"
+                               class="qp-btn qp-btn--small">⬇ Скачать PDF</a>
+                            {% endif %}
+                            <a href="{% url 'onlinecourse:certificate_detail' certificate_pk=c.pk %}"
+                               class="qp-btn qp-btn--ghost qp-btn--small">Открыть</a>
+                            <a href="{{ c.verify_path }}" target="_blank" rel="noopener"
+                               class="qp-btn qp-btn--ghost qp-btn--small">Проверка</a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="project-list-not-report">
+            <img src="{% static 'images/not report2.jpg' %}" width="50" height="43" alt="Модули">
+            <p class="qp-empty">Сертификатов пока нет. Он появится, когда вы завершите курс и преподаватель его
+                выдаст.</p>
+        </div>
+        <a href="{% url 'onlinecourse:my_enrollments' %}" class="qp-btn">Мои курсы</a>
+        {% endif %}
+    </main>
+</div>
+
+{# пока какой-то PDF формируется, список сам обновляется каждые 5 секунд #}
+{% if has_pending %}
+<script>setTimeout(function () {
+    window.location.reload();
+}, 5000);</script>
+{% endif %}
+{% endblock %}

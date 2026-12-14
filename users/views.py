@@ -161,7 +161,7 @@ def user_list(request):
     paginator = Paginator(users, 10)
     page_number = request.GET.get('page')
     page_object = paginator.get_page(page_number)
-    return render(request, 'users/user_list.html', {
+    return render(request, 'users/users_list.html', {
         'page_object': page_object,
         'roles': User.Roles.choices,
     })
@@ -235,7 +235,7 @@ def teacher_dashboard(request):
 @login_required
 @role_required(User.Roles.ADMIN)
 def admin_dashboard(request):
-    return render(request, 'users/admin_dashboard.html', {  # ← дочерний
+    return render(request, 'onlinecourse/admin/layout.html', {  # ← дочерний
         'user_count': User.objects.count(),
         'course_count': Course.objects.count(),
     })

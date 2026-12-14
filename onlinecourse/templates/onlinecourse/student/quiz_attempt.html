@@ -1,0 +1,70 @@
+{% extends "onlinecourse/student/layout.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block student_content %}
+<link rel="stylesheet" href="{% static 'css/quiz_pages.css' %}">
+
+<div class="qp">
+    <h2>{{ quiz.lesson.name }}</h2>
+
+    <p class="qa-meta">
+        Попытка {{ attempt_number }}{% if quiz.max_attempts %} из {{ quiz.max_attempts }}{% endif %}
+        · Вопросов: {{ questions|length }}
+        · Проходной балл: {{ quiz.pass_score }}%
+    </p>
+
+    {# seconds_left приходит из вью: None — лимита нет #}
+    {% if seconds_left is not None %}
+    <div id="timer" class="qa-timer" data-seconds="{{ seconds_left }}">
+        ⏱ Осталось: <span id="timer-value">--:--</span>
+    </div>
+    {% endif %}
+
+    <form method="post" id="quizForm"
+          action="{% url 'onlinecourse:quiz_attempt_submit' attempt_pk=attempt.pk %}">
+        {% csrf_token %}
+
+        {% for q in questions %}
+        <section class="qa-question">
+            <h3 class="qa-question__title">Вопрос {{ forloop.counter }}. {{ q.text }}</h3>
+            <p class="qa-hint">
+                {% if q.type == 'single' %}Выберите один вариант
+                {% elif q.type == 'multiple' %}Выберите все подходящие варианты
+                {% else %}Введите ответ{% endif %}
+                · Баллы: {{ q.points }}
+            </p>
+
+            {% if q.type == 'single' %}
+            {% for option in q.options.all %}
+            <label class="qa-option">
+                <input type="radio" name="q_{{ q.pk }}" value="{{ option.pk }}">
+                <span>{{ option.text }}</span>
+            </label>
+            {% empty %}
+            <p class="qa-warn">У вопроса нет вариантов ответа.</p>
+            {% endfor %}
+
+            {% elif q.type == 'multiple' %}
+            {% for option in q.options.all %}
+            <label class="qa-option">
+                <input type="checkbox" name="q_{{ q.pk }}" value="{{ option.pk }}">
+                <span>{{ option.text }}</span>
+            </label>
+            {% empty %}
+            <p class="qa-warn">У вопроса нет вариантов ответа.</p>
+            {% endfor %}
+
+            {% else %}
+            <textarea name="q_{{ q.pk }}" rows="3" class="qa-text" maxlength="500"
+                      placeholder="Ваш ответ..."></textarea>
+            {% endif %}
+        </section>
+        {% endfor %}
+
+        <button type="submit" class="qp-btn">✓ Отправить ответы</button>
+    </form>
+</div>
+
+<script src="{% static 'javascript/quiz_attempt.js' %}" defer></script>
+{% endblock %}

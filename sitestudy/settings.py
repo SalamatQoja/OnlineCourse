@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'onlinecourse.apps.OnlinecourseConfig',
     'users.apps.UsersConfig',
+    'bootstrap5'
 ]
 
 MIDDLEWARE = [

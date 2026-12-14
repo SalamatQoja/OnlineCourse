@@ -7,7 +7,7 @@
         <div class="categories-list-inform">
             <header class="category-list-title">
                 <img src="{% static 'images/category-logo.png' %}" width="20" height="20" alt="">
-                <h2 style="color: #4e4848">{{ title|default:"Категории курсов" }}</h2>
+                <h2 style="color: #4e4848;font-size: 1.26em">{{ title|default:"Категории курсов" }}</h2>
             </header>
 
             <main class="category-list-card-inner">
@@ -34,15 +34,7 @@
 
                         <div class="categories-list-card-btn">
                             <a href="{{ category.get_absolute_url }}" class="categories-list-card-open">Открыть</a>
-                            <a href="{% url 'onlinecourse:category_update' category.slug %}"
-                               title="Редактировать">✏️</a>
-                            <form action="{% url 'onlinecourse:category_delete' category.slug %}"
-                                  method="post" style="display:inline;"
-                                  onsubmit="return confirm('Удалить категорию «{{ category.name|escapejs }}»?');">
-                                {% csrf_token %}
-                                <button class="teacher-courses-remove-btn" type="submit"></button>
-                            </form>
-
+                            
                             {# у Category нет поля author, поэтому правка и удаление — только для администратора #}
                             {% if role == 'admin' %}
                             <a href="{% url 'onlinecourse:category_update' category.slug %}"

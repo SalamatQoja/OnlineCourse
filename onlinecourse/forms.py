@@ -1,5 +1,9 @@
 from django import forms
-from .models import Course, Category, Module, Lesson, LessonContent, Quiz, Question
+from django.core.exceptions import ValidationError
+from django.forms.models import inlineformset_factory
+
+from .models import Course, Category, Module, Lesson, LessonContent, Quiz, Question, AnswerOption, Submission, \
+    Assignment, Review, Certificate
 
 
 class CategoryForm(forms.ModelForm):
@@ -177,7 +181,6 @@ class QuizForm(forms.ModelForm):
 
 class QuestionForm(forms.ModelForm):
     class Meta:
-
         model = Question
         fields = ('text', 'type', 'points', 'order', 'explanation')
         widgets = {
@@ -194,3 +197,130 @@ class QuestionForm(forms.ModelForm):
             'order': 'Порядок',
             'explanation': 'Пояснение',
         }
+
+
+class AnswerOptionForm(forms.ModelForm):
+    class Meta:
+        model = AnswerOption
+        fields = ('text', 'is_correct', 'order')
+        widgets = {
+            'text': forms.TextInput(attrs={'class': 'form-input-answer-option', 'placeholder': 'Вариант'}),
+            'is_correct': forms.CheckboxInput(attrs={'class': 'form-input-answer-option'}),
+            'order': forms.NumberInput(attrs={'class': 'form-input-answer-option', 'min': 0}),
+        }
+
+
+AnswerOptionFormSet = inlineformset_factory(
+    Question, AnswerOption,
+    form=AnswerOptionForm,
+    fields=['text', 'is_correct', 'order'],
+    extra=3,
+    can_delete=True,
+    min_num=0,
+    validate_min=False,
+)
+
+
+class AssignmentForm(forms.ModelForm):
+    class Meta:
+        model = Assignment
+        fields = ('title', 'description', 'submission_type', 'max_score', 'due_at', 'allow_late')
+        widgets = {
+            'description': forms.Textarea(attrs={'rows': 6, 'class': 'form-input-assignment'}),
+            'due_at': forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['due_at'].input_formats = ['%Y-%m-%dT%H:%M']
+        self.fields['due_at'].help_text = "Можно оставить пустым — тогда срока нет."
+
+
+class SubmissionForm(forms.ModelForm):
+    class Meta:
+        model = Submission
+        fields = ('text_answer', 'file')
+        widgets = {'text_answer': forms.Textarea(attrs={'rows': 8})}
+
+    def __init__(self, *args, assignment, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.assignment = assignment
+        kind = assignment.submission_type
+        if kind == Assignment.SubmissionType.TEXT:
+            del self.fields['file']
+        elif kind == Assignment.SubmissionType.FILE:
+            del self.fields['text_answer']
+
+    def clean(self):
+        cleaned = super().clean()
+        kind = self.assignment.submission_type
+        text = (cleaned.get('text_answer') or '').strip()
+        has_file = bool(cleaned.get('file'))
+
+        if kind == Assignment.SubmissionType.TEXT and not text:
+            raise ValidationError('Напишите ответ.')
+        if kind == Assignment.SubmissionType.FILE and not has_file:
+            raise ValidationError('Прикрепите файл.')
+        if kind == Assignment.SubmissionType.BOTH and not (text or has_file):
+            raise ValidationError('Напишите ответ или прикрепите файл.')
+        return cleaned
+
+
+class GradeForm(forms.ModelForm):
+    class Meta:
+        model = Submission
+        fields = ('grade', 'commentary')
+        widgets = {'commentary': forms.Textarea(attrs={'rows': 4})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        max_score = self.instance.assignment.max_score
+        self.fields['grade'].widget.attrs.update({'min': 0, 'max': max_score})
+
+    def clean_grade(self):
+        grade = self.cleaned_data.get('grade')
+        max_score = self.instance.assignment.max_score
+        if grade is not None and grade > max_score:
+            raise ValidationError(f'Оценка не может быть больше {max_score}.')
+        return grade
+
+
+class ReviewForm(forms.ModelForm):
+    class Meta:
+        model = Review
+        fields = ('rating', 'text')
+        widgets = {
+            'text': forms.Textarea(attrs={
+                'rows': 6, 'maxlength': 2000,
+                'placeholder': 'Что понравилось, что можно улучшить?',
+            }),
+        }
+
+    def clean_text(self):
+        return (self.cleaned_data.get('text') or '').strip()
+
+
+class TeacherReplyForm(forms.ModelForm):
+    class Meta:
+        model = Review
+        fields = ('teacher_reply',)
+        widgets = {'teacher_reply': forms.Textarea(attrs={'rows': 4, 'maxlength': 1000})}
+        labels = {'teacher_reply': 'Ваш ответ'}
+
+    def clean_teacher_reply(self):
+        text = (self.cleaned_data.get('teacher_reply') or '').strip()
+        if not text:
+            raise ValidationError('Напишите ответ.')
+        return text
+
+
+class CertificateForm(forms.Form):
+    student = forms.ModelChoiceField(
+        queryset=None, label='Студент', empty_label='— выберите студента —',
+    )
+
+    def __init__(self, *args, students, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields['student']
+        field.queryset = students
+        field.label_from_instance = lambda user: f"{user.get_full_name() or user.username} ({user.username})"

@@ -1,17 +1,21 @@
 import json
+import re
 
 import markdown
 from django.contrib.auth.decorators import login_required
+from django.core import paginator
 from django.core.mail import message
-from django.db.models import Model, Count, Q
-from django.http import HttpResponseNotFound, Http404, JsonResponse
+from django.core.paginator import Paginator
+from django.db import transaction, IntegrityError
+from django.db.models import Model, Count, Q, Avg
+from django.http import HttpResponseNotFound, Http404, JsonResponse, FileResponse
 from django.shortcuts import render, get_object_or_404
 from pyexpat import model
 
 from django.utils import timezone
 
-from onlinecourse.forms import CourseForm, CategoryForm, ModuleForm, LessonForm, LessonContentForm, QuizForm, \
-    QuestionForm
+from onlinecourse.forms import CourseForm, CategoryForm, ModuleForm, LessonForm, LessonContentForm, QuestionForm, \
+    AnswerOptionFormSet, GradeForm, SubmissionForm, AssignmentForm, ReviewForm, TeacherReplyForm, CertificateForm
 from onlinecourse.models import *
 from django.db.models import Count, Q, Prefetch
 from users.decorators import role_required
@@ -20,10 +24,22 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from users.decorators import role_required
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_http_methods
 from users.models import User
 from .context_processors import get_role
-from .models import Course, Quiz
+from .models import Course, Quiz, Question, Assignment
+from .quiz_services import (
+    AttemptNotAllowed, attempts_left, attempts_used, close_if_overdue,
+    finish_attempt, start_attempt,
+)
+
+from django.http import JsonResponse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from .templates.onlinecourse.certificate_services import issue_certificate, regenerate_certificate
+
+IN_PROGRESS = QuizAttempt.Status.IN_PROGRESS
 
 
 def index(request):
@@ -36,6 +52,7 @@ def render_by_role(request, page, context):
     return render(request, [
         f'onlinecourse/{role}/{page}.html',
         f'onlinecourse/includes/{page}.html',
+
     ], context)
 
 
@@ -104,28 +121,8 @@ def category_list(request):
     })
 
 
-#
-#
-# def category_list(request):
-#     # children_qs = Category.objects.annotate(cc=Count('courses'))
-#     children_qs = Category.objects.annotate(
-#         cc=Count('courses', filter=Q(courses__status=Course.Status.PUBLISHED), distinct=True)
-#     )
-#
-#     categories = (
-#         Category.objects
-#         .filter(parent__isnull=True)
-#         .prefetch_related(Prefetch('children', queryset=children_qs))
-#         .annotate(courses_count=Count('courses', filter=Q(courses__status=Course.Status.PUBLISHED), distinct=True))
-#     )
-#     return render(request, "onlinecourse/includes/category_list.html", {
-#         "categories": categories,
-#         "title": 'Категорий курсов',
-#     })
-
 @login_required
 def category_detail(request, slug):
-    # category = get_object_or_404(Category, slug=slug)
     category = get_object_or_404(
         Category.objects.prefetch_related('children'),
         slug=slug,
@@ -226,40 +223,25 @@ def course_list(request):
     )
 
     if role == 'admin':
-        pass  # администратор видит всё
+        pass
     elif role == 'teacher':
         courses = courses.filter(Q(status=Course.Status.PUBLISHED) | Q(author=request.user))
     else:
         courses = courses.filter(status=Course.Status.PUBLISHED)
 
+    enrolled_ids = set()
+    if request.user.is_authenticated and request.user.role == User.Roles.STUDENT:
+        enrolled_ids = set(
+            Enrollment.objects
+            .filter(student=request.user)
+            .values_list('course_id', flat=True)
+        )
+
     return render_by_role(request, 'course_list', {
         'courses': courses.order_by('-created'),
+        'enrolled_ids': enrolled_ids,
         'title': 'Все курсы',
     })
-
-
-#
-# def course_list(request):
-#     courses = Course.objects.filter(author=request.user).order_by('-created')
-#     return render(request, "onlinecourse/teacher/courses_list.html", {
-#         "courses": courses,
-#         'title': 'Мой курсы',
-#     })
-# def course_list(request):
-#     courses = Course.objects.filter(status=Course.Status.PUBLISHED)
-#
-#     # учитель видит ещё и свои черновики
-#     if request.user.is_authenticated and request.user.role == 'teacher':
-#         courses = Course.objects.filter(
-#             models.Q(status=Course.Status.PUBLISHED)
-#             | models.Q(author=request.user)
-#         ).distinct()
-#
-#     courses = courses.select_related('author').order_by('-created')
-#
-#     return render(request, "onlinecourse/includes/course_list.html", {
-#         'courses': courses,
-#     })
 
 
 @login_required
@@ -327,7 +309,7 @@ def module_create(request, course_slug):
 def module_list(request):
     courses = (
         Course.objects
-        .filter(author=request.user)  # ← фильтр по Course, не по Module
+        .filter(author=request.user)
         .prefetch_related('modules')
         .order_by('-created')
     )
@@ -410,20 +392,6 @@ def lesson_create(request, module_pk):
     })
 
 
-#
-# @login_required
-# @role_required(User.Roles.TEACHER)
-# def lesson_list(request, module_pk):
-#     modules = get_object_or_404(Module, pk=module_pk, course__author=request.user)
-#     lessons = modules.lessons.all()
-#     return render(request, "onlinecourse/lesson/lesson_list.html", {
-#         'module': modules,
-#         'course': modules.course,
-#         'lessons': lessons,
-#         'title': f"Уроки модуля «{modules.name}»",
-#     })
-
-
 @login_required
 def lesson_list(request):
     courses = Course.objects.filter(author=request.user)
@@ -451,15 +419,18 @@ def lesson_update(request, pk):
         if form.is_valid():
             form.save()
             messages.success(request, f"Урок обновлен")
-            return redirect('onlinecourse:lesson_detail', slug=lesson.module.course.slug)
+            return redirect('onlinecourse:lesson_detail', pk=lesson.pk)
 
     else:
         form = LessonForm(instance=lesson)
-        return render(request, "onlinecourse/teacher/lesson_form.html", {
-            'form': form,
-            'module': lesson,
-            'title': "Редактировать урок",
-        })
+
+    return render_by_role(request, "lesson_form", {
+        'form': form,
+        'module': lesson.module,
+        'course': lesson.module.course,
+        'title': "Редактировать урок",
+        'is_edit': True,
+    })
 
 
 @login_required
@@ -488,14 +459,6 @@ def lesson_detail(request, pk):
             content.text_body,
             extensions=['fenced_code', 'tables']
         )
-
-    print("lesson:", lesson.name)
-    print("course:", course.course_name)
-    print("module:", lesson.module.name)
-    print("content:", content)
-    print("is_owner:", is_owner)
-    print("is_enrolled:", is_enrolled)
-    print("progress:", progress)
 
     return render_by_role(request, 'lesson_detail', {
         'lesson': lesson,
@@ -592,7 +555,6 @@ def enrollment_create(request, slug):
 
     if course.price > 0:
         source = Enrollment.Source.PURCHASE
-        # здесь обычно оплата — пропускаем для MVP
     else:
         source = Enrollment.Source.FREE
 
@@ -630,7 +592,7 @@ def course_enrollments(request, slug):
     is_admin = getattr(request.user, 'role', None) == User.Roles.ADMIN
 
     if not (is_author or is_admin):
-        raise Http404  # учитель не может смотреть чужой курс
+        raise Http404
 
     enrollments = (
         course.enrollments
@@ -719,8 +681,11 @@ def my_progress(request):
         .select_related('lesson__module__course')
         .order_by('-created')
     )
+    paginator = Paginator(progresses, 10)
+    page = request.GET.get('page')
+    page_obj = paginator.get_page(page)
     return render_by_role(request, 'progress_my_list', {
-        'progresses': progresses,
+        'page_obj': page_obj,
         'title': 'Мой прогресс',
     })
 
@@ -729,7 +694,6 @@ def my_progress(request):
 def course_progress(request, slug):
     course = get_object_or_404(Course, slug=slug)
 
-    # проверка: студент записан на курс
     if not Enrollment.objects.filter(student=request.user, course=course).exists():
         raise Http404
 
@@ -739,7 +703,6 @@ def course_progress(request, slug):
         .select_related('lesson__module')
     )
 
-    # считаем общий прогресс
     total_lessons = Lesson.objects.filter(module__course=course).count()
     completed = progresses.filter(status=LessonProgress.Status.COMPLETED).count()
 
@@ -750,11 +713,6 @@ def course_progress(request, slug):
         'completed': completed,
         'percent': int(completed / total_lessons * 100) if total_lessons else 0,
     })
-
-
-from django.http import JsonResponse
-from django.utils import timezone
-from django.views.decorators.http import require_POST
 
 
 @login_required
@@ -792,47 +750,83 @@ def start_lesson(request, pk):
 @role_required(User.Roles.TEACHER)
 def quiz_question(request, lesson_pk):
     lesson = get_object_or_404(
-        Lesson, pk=lesson_pk,
-        module__course__author=request.user  # ← защита: только свой урок
+        Lesson, pk=lesson_pk, module__course__author=request.user
     )
-    # quiz, _ = Quiz.objects.get_or_create(lesson=lesson)
 
     if lesson.type != Lesson.Type.QUIZ:
         messages.error(
             request,
             f"Урок «{lesson.name}» не является квизом "
-            f"(тип: {lesson.get_type_display()})."
-            "Измените тип урока на «Квиз»."
+            f"(тип: {lesson.get_type_display()})"
         )
         return redirect('onlinecourse:lesson_detail', pk=lesson.pk)
 
-    quiz, _ = Quiz.objects.get_or_create(
+    quiz, created = Quiz.objects.get_or_create(
         lesson=lesson,
-        defaults={
-            'pass_score': 70,
-            'max_attempts': 0,
-            'time_limit_minutes': 0,
-        },
+        defaults={'pass_score': 70, 'max_attempts': 0, 'time_limit_minutes': 0},
     )
+    if created:
+        messages.info(request, "Квиз создан — добавьте первый вопрос")
 
     if request.method == 'POST':
         form = QuestionForm(request.POST)
-        if form.is_valid():
+        formset = AnswerOptionFormSet(request.POST)
+        if form.is_valid() and formset.is_valid():
             question = form.save(commit=False)
             question.quiz = quiz
             question.save()
-            messages.success(request, f"Вопрос «{question.text[:50]}» добавлен")
+            formset.instance = question
+            formset.save()
+            messages.success(
+                request,
+                f"Вопрос «{question.text[:50]}» добавлен"
+                f"({question.options.count()} вариантов)"
+            )
             return redirect('onlinecourse:quiz_detail', lesson_pk=lesson.pk)
-
     else:
         form = QuestionForm()
+        formset = AnswerOptionFormSet()
+    return render_by_role(request, "quiz_form", {
+        'form': form,
+        'formset': formset,
+        'quiz': quiz,
+        'lesson': lesson,
+        'title': 'Создание вопроса',
+        'is_edit': False,
+    })
+
+
+@login_required
+@role_required(User.Roles.TEACHER)
+def quiz_update(request, question_pk):
+    question = get_object_or_404(
+        Question, pk=question_pk,
+        quiz__lesson__module__course__author=request.user,
+    )
+    lesson = question.quiz.lesson
+
+    if request.method == 'POST':
+        form = QuestionForm(request.POST, instance=question)
+        formset = AnswerOptionFormSet(request.POST, instance=question)
+        if form.is_valid() and formset.is_valid():
+            form.save()
+            messages.success(
+                request,
+                f"Вопрос «{question.text[:50]}» обновлён"
+            )
+            return redirect('onlinecourse:quiz_detail', lesson_pk=lesson.pk)
+    else:
+        form = QuestionForm(instance=question)
+        formset = AnswerOptionFormSet(instance=question)
 
     return render_by_role(request, "quiz_form", {
         'form': form,
-        'quiz': quiz,
+        'formset': formset,
+        'question': question,
+        'quiz': question.quiz,
         'lesson': lesson,
-        'title': 'Создание вопрос',
-        'is_edit': False,
+        'title': "Редактировать вопрос",
+        'is_edit': True,
     })
 
 
@@ -840,56 +834,82 @@ def quiz_question(request, lesson_pk):
 def quiz_detail(request, lesson_pk):
     lesson = get_object_or_404(Lesson.objects.select_related('module__course'), pk=lesson_pk)
     quiz = get_object_or_404(Quiz, lesson=lesson)
-    # questions = quiz.questions.prefetch_related('options')
-    # lesson = get_object_or_404(Lesson, id=pk)
-    # quiz = get_object_or_404(Quiz, lesson=lesson)
-    # quantity_quiz = quiz.question_set.count()  # ← question_set (related_name по умолчанию)
+    course = lesson.module.course
 
+    role = get_role(request.user)
     is_owner = (
-            request.user == lesson.module.course.author
-            or getattr(request.user, 'role', None) == User.Roles.ADMIN
+            role == 'admin'
+            or (role == 'teacher' and course.author_id == request.user.pk)
     )
-    if not is_owner and lesson.module.course.status != Course.Status.PUBLISHED:
+    is_student = (role == 'student')
+
+    if not is_owner and course.status != Course.Status.PUBLISHED:
         raise Http404
 
-    questions = quiz.questions.prefetch_related('options')  # ← questions, не question_set
-    quantity_quiz = questions.count()
-
-    return render_by_role(request, 'quiz_detail', {
+    context = {
         'lesson': lesson,
         'quiz': quiz,
-        'questions': questions,
-        'quantity_quiz': quantity_quiz,
         'is_owner': is_owner,
+        'is_student': is_student,
         'title': f"Квиз: {lesson.name}",
-    })
+        'total_points': sum(q.points for q in quiz.questions.all()),
+        'quantity_quiz': quiz.questions.count(),
+    }
+
+    if is_student:
+        active = QuizAttempt.objects.filter(
+            quiz=quiz, student=request.user,
+            status=QuizAttempt.Status.IN_PROGRESS
+        ).first()
+        if active:
+            active = close_if_overdue(active)
+            if active.status != QuizAttempt.Status.IN_PROGRESS:
+                active = None
+
+        left = attempts_left(quiz, request.user)
+        context.update({
+            'questions': None,
+            'attempts_used': attempts_used(quiz, request.user),
+            'attempts_left': left,
+            'active_attempt': active,
+            'can_start': active is not None or left != 0,
+            'best_attempt': QuizAttempt.objects.filter(
+                quiz=quiz, student=request.user,
+                status=QuizAttempt.Status.COMPLETED,
+            ).order_by('-score').first(),
+        })
+    else:
+
+        questions = quiz.questions.prefetch_related('options')
+        if is_owner:
+            for q in questions:
+                q.problem = q.options_problem()
+        context['questions'] = questions
+
+    return render_by_role(request, 'quiz_detail', context)
 
 
 @login_required
 @role_required(User.Roles.TEACHER, User.Roles.ADMIN)
 def quiz_list(request):
-    quiz_lessons = (
+    lessons = (
         Lesson.objects
-        .filter(
-            type=Lesson.Type.QUIZ,
-            module__course__author=request.user,
-        )
+        .filter(module__course__author=request.user)
         .select_related('module__course')
-        .order_by(
-            'module__course__course_name',
-            'module__order',
-            'order',
-        )
+        .order_by('module__course__course_name', 'module__order', 'order')
     )
 
-    for lesson in quiz_lessons:
+    for lesson in lessons:
         lesson.has_quiz = hasattr(lesson, 'quiz')
         lesson.questions_count = (
             lesson.quiz.questions.count() if lesson.has_quiz else 0
         )
+    paginator = Paginator(lessons, 10)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
 
     return render_by_role(request, 'quiz_list', {
-        'quiz_lessons': quiz_lessons,
+        'page_obj': page_obj,
         'title': 'Мои квизы',
     })
 
@@ -908,89 +928,956 @@ def question_delete(request, question_pk):
         messages.success(request, f"Вопрос «{question.text[:50]}» удалён")
         return redirect('onlinecourse:quiz_detail', lesson_pk=lesson_pk)
 
-    # return render(request, 'onlinecourse/quiz/question_confirm_delete.html', {
-    #     'question': question,
-    #     'title': 'Удалить вопрос?',
-    # })
+
+@login_required
+@role_required(User.Roles.STUDENT)
+@require_http_methods(['GET', 'POST'])
+def quiz_attempt(request, quiz_pk):
+    quiz = get_object_or_404(Quiz.objects.select_related('lesson__module__course'), pk=quiz_pk)
+    course = quiz.lesson.module.course
+
+    if not Enrollment.objects.filter(student=request.user, course=course).exists():
+        raise Http404
+
+    if request.method == 'POST':
+        try:
+            start_attempt(quiz, request.user)
+        except AttemptNotAllowed as exc:
+            messages.error(request, str(exc))
+            return redirect('onlinecourse:quiz_detail', lesson_pk=quiz.lesson.pk)
+        return redirect('onlinecourse:quiz_attempt', quiz_pk=quiz.pk)
+
+    attempt = QuizAttempt.objects.filter(quiz=quiz, student=request.user, status=IN_PROGRESS).first()
+    if attempt is None:
+        return redirect('onlinecourse:quiz_detail', lesson_pk=quiz.lesson.pk)
+
+    attempt = close_if_overdue(attempt)
+    if attempt.status != IN_PROGRESS:
+        messages.error(request, 'Время вышло: ответы не засчитаны.')
+        return redirect('onlinecourse:my_attempts')
+
+    questions = quiz.questions.prefetch_related('options')
+
+    return render_by_role(request, 'quiz_attempt', {
+        'quiz': quiz,
+        'attempt': attempt,
+        'attempt_number': attempts_used(quiz, request.user) + 1,
+        'questions': questions,
+        'seconds_left': attempt.seconds_left(),
+        'title': quiz.lesson.name,
+    })
 
 
-# AnswerOptionFormSet = inlineformset_factory(
-#     Question, AnswerOption,
-#     fields=('text', 'is_correct', 'order'),
-#     extra=4, can_delete=False,
-# )
+@login_required
+@role_required(User.Roles.STUDENT)
+@require_POST
+def quiz_attempt_submit(request, attempt_pk):
+    attempt = get_object_or_404(QuizAttempt, pk=attempt_pk, student=request.user)
 
-#
-# @login_required
-# @role_required(User.Roles.TEACHER)
-# def quiz_question(request, lesson_pk):
-#     lesson = get_object_or_404(
-#         Lesson, pk=lesson_pk,
-#         module__course__author=request.user  # ← защита: только свой урок
-#     )
-#     quiz, _ = Quiz.objects.get_or_create(lesson=lesson)
-#
-#     if request.method == 'POST':
-#         form = QuestionForm(request.POST)
-#         formset = AnswerOptionFormSet(request.POST, prefix='options')
-#
-#         if form.is_valid() and formset.is_valid():
-#             rows = [f.cleaned_data for f in formset.forms if f.cleaned_data]
-#             error = validate_options(form.cleaned_data['type'], rows)
-#
-#             if error:
-#                 form.add_error(None, error)
-#             else:
-#                 with transaction.atomic():  # вопрос и варианты сохраняются вместе или не сохраняются совсем
-#                     question = form.save(commit=False)
-#                     question.quiz = quiz
-#                     question.save()
-#
-#                     formset.instance = question
-#                     for option in formset.save(commit=False):
-#                         if question.type == Question.Type.TEXT:
-#                             option.is_correct = True  # для text все строки — принимаемые ответы
-#                         option.question = question
-#                         option.save()
-#
-#                 messages.success(request, f"Вопрос «{question.text[:50]}» добавлен")
-#                 return redirect('onlinecourse:quiz_detail', pk=lesson.pk)
-#     else:
-#         form = QuestionForm()
-#         formset = AnswerOptionFormSet(prefix='options')
-#
-#     return render_by_role(request, 'quiz_form', {
-#         'form': form,
-#         'formset': formset,
-#         'quiz': quiz,
-#         'lesson': lesson,
-#         'title': 'Создание вопроса',
-#         'is_edit': False,
-#     })
-#
-#
-# @login_required
-# def quiz_detail(request, pk):
-#     lesson = get_object_or_404(Lesson.objects.select_related('module__course'), pk=pk)
-#     quiz = get_object_or_404(Quiz, lesson=lesson)
-#     questions = quiz.questions.prefetch_related('options')  # ← question_set (related_name по умолчанию)
-#     #
-#     # used = QuizAttempt.objects.filter(
-#     #     quiz=quiz, user=request.user, finished_at__isnull=False,
-#     # ).count()
-#     # attempts_left = None if quiz.max_attempts == 0 else max(0, quiz.max_attempts - used)
-#
-#     return render_by_role(request, 'quiz_detail', {
-#         'lesson': lesson,
-#         'quiz': quiz,
-#         'questions': questions,
-#         'quantity_quiz': len(questions),
-#         # 'attempts_used': used,
-#         # 'attempts_left': attempts_left,
-#         # правильные ответы показываем только преподавателю и администратору
-#         'show_answers': get_role(request.user) in ('teacher', 'admin'),
-#         'title': f"Квиз: {lesson.name}",
-#     })
+    if attempt.status != IN_PROGRESS:
+        messages.info(request, 'Эта попытка уже завершена.')
+        return redirect('onlinecourse:my_attempts')
+
+    attempt = finish_attempt(attempt, request.POST)
+
+    if attempt.status == QuizAttempt.Status.EXPIRED:
+        messages.error(request, 'Время вышло: ответы не засчитаны.')
+    else:
+        text = f"Результат: {attempt.score} / {attempt.max_score} ({attempt.percent}%), оценка {attempt.grade}"
+        (messages.success if attempt.passed else messages.warning)(request, text)
+    return redirect('onlinecourse:my_attempts')
+
+
+@login_required
+@role_required(User.Roles.STUDENT)
+def my_attempts(request):
+    base_qs = (
+        QuizAttempt.objects
+        .filter(student=request.user)
+        .select_related('quiz__lesson__module__course')
+    )
+
+    attempts = list(base_qs.order_by('started_at'))
+
+    stale = [a for a in attempts if a.is_overdue]
+    if stale:
+        for a in stale:
+            finish_attempt(a, expire=True)
+        attempts = list(base_qs.order_by('started_at'))
+
+    numbers, finished, latest = {}, {}, {}
+    for a in attempts:
+        numbers[a.quiz_id] = numbers.get(a.quiz_id, 0) + 1
+        a.number = numbers[a.quiz_id]
+        latest[a.quiz_id] = a
+        if a.status != IN_PROGRESS:
+            finished[a.quiz_id] = finished.get(a.quiz_id, 0) + 1
+
+    for a in attempts:
+        quiz = a.quiz
+        used = finished.get(a.quiz_id, 0)
+        a.attempts_left = None if not quiz.max_attempts else max(0, quiz.max_attempts - used)
+        a.can_retry = quiz.max_attempts == 0 or used < quiz.max_attempts
+        a.is_latest = latest[a.quiz_id] is a
+
+    done = [a for a in attempts if a.status != IN_PROGRESS]
+    summary = {
+        'total': len(done),
+        'passed': sum(1 for a in done if a.passed),
+        'avg_percent': round(sum(a.percent for a in done) / len(done), 1) if done else 0,
+    }
+
+    attempts.sort(key=lambda a: a.started_at, reverse=True)
+
+    paginator = Paginator(attempts, 10)
+    page_obj = paginator.get_page(request.GET.get('page', 1))
+
+    return render_by_role(request, 'my_attempts', {
+        'page_obj': page_obj,
+        'summary': summary,
+        'title': 'Мои тесты',
+    })
+
+
+@login_required
+def quiz_results(request, quiz_pk):
+    quiz = get_object_or_404(Quiz.objects.select_related('lesson__module__course'), pk=quiz_pk)
+    course = quiz.lesson.module.course
+
+    role = get_role(request.user)
+    if not (role == 'admin' or (role == 'teacher' and course.author_id == request.user.pk)):
+        raise Http404
+
+    for stale in quiz.attempts.filter(status=IN_PROGRESS):
+        close_if_overdue(stale)
+
+    attempts = list(quiz.attempts.select_related('student').order_by('-started_at'))
+    counters = {}
+    for a in sorted(attempts, key=lambda x: x.started_at):
+        counters[a.student_id] = counters.get(a.student_id, 0) + 1
+        a.number = counters[a.student_id]
+
+    done = [a for a in attempts if a.status != IN_PROGRESS]
+    stats = {
+        'attempts_total': len(attempts),
+        'students_total': len({a.student_id for a in attempts}),
+        'passed_total': sum(1 for a in done if a.passed),
+        'avg_percent': round(sum(a.percent for a in done) / len(done), 1) if done else 0,
+    }
+
+    return render_by_role(request, 'quiz_results', {
+        'quiz': quiz,
+        'course': course,
+        'attempts': attempts,
+        'stats': stats,
+        'title': f"Результаты: {quiz.lesson.name}",
+    })
+
+
+@login_required
+def attempt_answer_list(request, attempt_pk):
+    attempt = get_object_or_404(
+        QuizAttempt.objects.select_related('quiz__lesson__module__course', 'student'),
+        pk=attempt_pk,
+    )
+    quiz = attempt.quiz
+    course = quiz.lesson.module.course
+
+    role = get_role(request.user)
+    is_student = request.user.pk == attempt.student_id
+    is_owner = role == 'admin' or (role == 'teacher' and course.author_id == request.user.pk)
+    if not (is_student or is_owner):
+        raise Http404
+
+    attempt = close_if_overdue(attempt)
+    if is_student and attempt.status == IN_PROGRESS:
+        return redirect('onlinecourse:quiz_attempt', quiz_pk=quiz.pk)  # ответов ещё нет
+
+    attempt.number = QuizAttempt.objects.filter(
+        quiz=quiz, student_id=attempt.student_id, started_at__lte=attempt.started_at,
+    ).count()
+
+    answers = (
+        attempt.answers
+        .select_related('question')
+        .prefetch_related('selected_options', 'question__options')
+    )
+
+    if is_owner:
+        show_correct = True
+    else:
+        left = attempts_left(quiz, attempt.student)
+        show_correct = attempt.status != IN_PROGRESS and (left is None or left == 0)
+
+    return render_by_role(request, 'attempt_answer_list', {
+        'attempt': attempt,
+        'course': course,
+        'quiz': quiz,
+        'answers': answers,
+        'show_correct': show_correct,
+        'is_student': is_student,
+        'is_owner': is_owner,
+        'title': f"Ответы: {quiz.lesson.name}",
+    })
+
+
+S = Submission.Status
+
+
+def _can_manage(user, course):
+    role = get_role(user)
+    return role == 'admin' or (role == 'teacher' and course.author_id == user.pk)
+
+
+def _student_can_edit(assignment, submission):
+    if submission is None:
+        return not assignment.is_closed
+    if submission.status == S.RETURNED:
+        return True
+    if submission.status == S.SUBMITTED:
+        return not assignment.is_closed
+    return False
+
+
+def _enrolled(user, course):
+    return Enrollment.objects.filter(student=user, course=course).exists()
+
+
+@login_required
+@role_required(User.Roles.TEACHER)
+def assignment_list(request):
+    assignments = (
+        Assignment.objects
+        .filter(lesson__module__course__author=request.user)
+        .select_related('lesson__module__course')
+        .annotate(
+            submissions_total=Count('submissions'),
+            pending_count=Count('submissions', filter=Q(submissions__status=S.SUBMITTED)),
+        )
+    )
+    paginator = Paginator(assignments, 10)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+    return render_by_role(request, 'assignment_list', {
+        'page_obj': page_obj,
+        'title': 'Мои задания',
+    })
+
+
+@login_required
+@role_required(User.Roles.TEACHER)
+def assignment_create(request, lesson_pk):
+    lesson = get_object_or_404(
+        Lesson.objects.select_related('module__course'),
+        pk=lesson_pk, module__course__author=request.user,
+    )
+
+    if request.method == 'POST':
+        form = AssignmentForm(request.POST)
+        if form.is_valid():
+            assignment = form.save(commit=False)
+            assignment.lesson = lesson
+            assignment.save()
+            messages.success(request, f"Задание «{assignment.title}» создано")
+            return redirect('onlinecourse:assignment_list', )
+    else:
+        form = AssignmentForm()
+
+    return render_by_role(request, 'assignment_form', {
+        'form': form, 'lesson': lesson, 'is_edit': False, 'title': 'Новое задание',
+    })
+
+
+@login_required
+@role_required(User.Roles.TEACHER)
+def assignment_update(request, assignment_pk):
+    assignment = get_object_or_404(
+        Assignment.objects.select_related('lesson__module__course'),
+        pk=assignment_pk, lesson__module__course__author=request.user,
+    )
+
+    if request.method == 'POST':
+        form = AssignmentForm(request.POST, instance=assignment)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Задание обновлено')
+            return redirect('onlinecourse:assignment_view', assignment_pk=assignment.pk)
+    else:
+        form = AssignmentForm(instance=assignment)
+
+    return render_by_role(request, 'assignment_form', {
+        'form': form, 'lesson': assignment.lesson, 'assignment': assignment,
+        'is_edit': True, 'title': 'Редактирование задания',
+    })
+
+
+@login_required
+@role_required(User.Roles.TEACHER)
+@require_POST
+def assignment_delete(request, assignment_pk):
+    assignment = get_object_or_404(
+        Assignment, pk=assignment_pk, lesson__module__course__author=request.user,
+    )
+    title = assignment.title
+    assignment.delete()
+    messages.success(request, f"Задание «{title}» удалено")
+    return redirect('onlinecourse:assignment_list')
+
+
+@login_required
+def assignment_view(request, assignment_pk):
+    assignment = get_object_or_404(
+        Assignment.objects.select_related('lesson__module__course'), pk=assignment_pk,
+    )
+    lesson = assignment.lesson
+    course = lesson.module.course
+    role = get_role(request.user)
+
+    if _can_manage(request.user, course):
+        submissions = list(assignment.submissions.select_related('student').order_by('-submitted_at'))
+        submitted_ids = {s.student_id for s in submissions}
+        enrolled = Enrollment.objects.filter(course=course).select_related('student')
+        missing = [e.student for e in enrolled if e.student_id not in submitted_ids]
+        graded = [s for s in submissions if s.status == S.GRADED and s.grade is not None]
+
+        stats = {
+            'enrolled': enrolled.count(),
+            'submitted': len(submissions),
+            'pending': sum(1 for s in submissions if s.status == S.SUBMITTED),
+            'graded': len(graded),
+            'avg_percent': round(sum(s.percent for s in graded) / len(graded), 1) if graded else 0,
+        }
+        return render_by_role(request, 'assignment_view', {
+            'assignment': assignment, 'lesson': lesson, 'course': course,
+            'submissions': submissions, 'missing': missing, 'stats': stats,
+            'can_edit': role == 'teacher',
+            'title': assignment.title,
+        })
+
+    if role == 'student':
+        if course.status != Course.Status.PUBLISHED or not _enrolled(request.user, course):
+            raise Http404
+        submission = Submission.objects.filter(assignment=assignment, student=request.user).first()
+        return render_by_role(request, 'assignment_view', {
+            'assignment': assignment, 'lesson': lesson, 'course': course,
+            'submission': submission,
+            'can_submit': _student_can_edit(assignment, submission),
+            'title': assignment.title,
+        })
+
+    raise Http404
+
+
+@login_required
+@role_required(User.Roles.STUDENT)
+def submission_edit(request, assignment_pk):
+    assignment = get_object_or_404(
+        Assignment.objects.select_related('lesson__module__course'), pk=assignment_pk,
+    )
+    course = assignment.lesson.module.course
+    if course.status != Course.Status.PUBLISHED or not _enrolled(request.user, course):
+        raise Http404
+
+    submission = Submission.objects.filter(assignment=assignment, student=request.user).first()
+    if not _student_can_edit(assignment, submission):
+        messages.error(request, 'Сдача этого задания сейчас закрыта.')
+        return redirect('onlinecourse:assignment_view', assignment_pk=assignment.pk)
+
+    instance = submission or Submission(assignment=assignment, student=request.user)
+
+    if request.method == 'POST':
+        form = SubmissionForm(request.POST, request.FILES, instance=instance, assignment=assignment)
+        if form.is_valid():
+            answer = form.save(commit=False)
+            answer.status = S.SUBMITTED
+            answer.submitted_at = timezone.now()
+            answer.grade = None
+            answer.graded_at = None
+            answer.graded_by = None
+            try:
+                with transaction.atomic():
+                    answer.save()
+            except IntegrityError:
+                messages.info(request, 'Ответ уже сохранён.')
+                return redirect('onlinecourse:assignment_view', assignment_pk=assignment.pk)
+
+            messages.success(request, 'Ответ сохранён')
+            return redirect('onlinecourse:assignment_view', assignment_pk=assignment.pk)
+    else:
+        form = SubmissionForm(instance=instance, assignment=assignment)
+
+    return render_by_role(request, 'submission_form', {
+        'form': form, 'assignment': assignment, 'course': course,
+        'submission': submission, 'title': assignment.title,
+    })
+
+
+@login_required
+def submission_grade(request, submission_pk):
+    submission = get_object_or_404(
+        Submission.objects.select_related('assignment__lesson__module__course', 'student'),
+        pk=submission_pk,
+    )
+    assignment = submission.assignment
+    course = assignment.lesson.module.course
+    if not _can_manage(request.user, course):
+        raise Http404
+
+    if request.method == 'POST':
+        form = GradeForm(request.POST, instance=submission)
+        action = request.POST.get('action', 'grade')
+
+        if form.is_valid():
+            grade = form.cleaned_data['grade']
+            comment = (form.cleaned_data['commentary'] or '').strip()
+
+            if action == 'return' and not comment:
+                form.add_error('commentary', 'Напишите, что нужно исправить.')
+            if action != 'return' and grade is None:
+                form.add_error('grade', 'Поставьте оценку.')
+
+            if not form.errors:
+                graded = form.save(commit=False)
+                graded.status = S.RETURNED if action == 'return' else S.GRADED
+                if action == 'return':
+                    graded.grade = None
+                graded.graded_by = request.user
+                graded.graded_at = timezone.now()
+                graded.save()
+                messages.success(request, 'Результат сохранён')
+                return redirect('onlinecourse:assignment_view', assignment_pk=assignment.pk)
+    else:
+        form = GradeForm(instance=submission)
+
+    return render_by_role(request, 'submission_grade', {
+        'form': form, 'submission': submission, 'assignment': assignment,
+        'course': course, 'title': f"Проверка: {assignment.title}",
+    })
+
+
+# ----------------------------------------------------------------- студент: мои задания
+
+STATE_LABELS = {
+    'missing': 'Не сдано',
+    'overdue': 'Просрочено',
+    S.SUBMITTED: 'Сдано, ждёт проверки',
+    S.GRADED: 'Проверено',
+    S.RETURNED: 'На доработку',
+}
+
+
+@login_required
+@role_required(User.Roles.STUDENT)
+def my_assignments(request):
+    course_ids = Enrollment.objects.filter(student=request.user).values_list('course_id', flat=True)
+
+    assignments = list(
+        Assignment.objects
+        .filter(lesson__module__course__in=course_ids, lesson__module__course__status=Course.Status.PUBLISHED)
+        .select_related('lesson__module__course')
+    )
+    mine = {
+        s.assignment_id: s
+        for s in Submission.objects.filter(student=request.user, assignment__in=assignments)
+    }
+
+    graded_percents = []
+    for a in assignments:
+        a.submission = mine.get(a.pk)
+        if a.submission is None:
+            a.state = 'overdue' if a.is_closed else 'missing'
+        else:
+            a.state = a.submission.status
+            if a.submission.status == S.GRADED and a.submission.percent is not None:
+                graded_percents.append(a.submission.percent)
+        a.state_label = STATE_LABELS[a.state]
+
+    summary = {
+        'total': len(assignments),
+        'submitted': sum(1 for a in assignments if a.submission),
+        'graded': len(graded_percents),
+        'avg_percent': round(sum(graded_percents) / len(graded_percents), 1) if graded_percents else 0,
+    }
+    paginator = Paginator(assignments, 10)
+    page = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page)
+
+    return render_by_role(request, 'my_assignments', {
+        'page_obj': page_obj, 'summary': summary, 'title': 'Мои задания',
+    })
+
+
+RS = Review.Status
+TEACHER_VISIBLE = (RS.PUBLISHED)
+
+
+def _visible_reviews(user):
+    role = get_role(user)
+    qs = Review.objects.select_related('course', 'student', 'moderated_by')
+    if role == 'admin':
+        return qs.exclude(status=RS.DRAFT)
+    if role == 'teacher':
+        return qs.filter(course__author=user, status__in=TEACHER_VISIBLE)
+    return qs.none()
+
+
+@login_required
+@role_required(User.Roles.TEACHER, User.Roles.ADMIN)
+def review_list(request):
+    role = get_role(request.user)
+    reviews = _visible_reviews(request.user)
+
+    if role == 'admin':
+        status_choices = [(v, l) for v, l in RS.choices if v != RS.DRAFT]
+        courses = Course.objects.filter(reviews__isnull=False).distinct().order_by('course_name')
+        reviews = reviews.order_by('-is_flagged', '-created_at')  # жалобы — наверх
+    else:
+        status_choices = [(v, l) for v, l in RS.choices if v in TEACHER_VISIBLE]
+        courses = Course.objects.filter(author=request.user).order_by('course_name')
+
+    selected = {key: request.GET.get(key, '') for key in ('status', 'course', 'rating', 'flagged')}
+    if selected['status'] in dict(status_choices):
+        reviews = reviews.filter(status=selected['status'])
+    if selected['course'].isdigit():
+        reviews = reviews.filter(course_id=selected['course'])
+    if selected['rating'] in ('1', '2', '3', '4', '5'):
+        reviews = reviews.filter(rating=selected['rating'])
+    if role == 'admin' and selected['flagged'] == '1':
+        reviews = reviews.filter(is_flagged=True)
+
+    stats = reviews.aggregate(
+        total=Count('pk'),
+        avg=Avg('rating', filter=Q(status=RS.PUBLISHED)),  # средняя — только по опубликованным
+        unanswered=Count('pk', filter=Q(status=RS.PUBLISHED, teacher_reply='')),  # без ответа учителя
+        flagged=Count('pk', filter=Q(is_flagged=True)),
+    )
+    stats['avg'] = round(stats['avg'], 1) if stats['avg'] else 0
+
+    page_obj = Paginator(reviews, 10).get_page(request.GET.get('page'))
+    params = request.GET.copy()
+    params.pop('page', None)
+
+    return render_by_role(request, 'review_list', {
+        'page_obj': page_obj,
+        'stats': stats,
+        'courses': courses,
+        'status_choices': status_choices,
+        'selected': selected,
+        'querystring': params.urlencode(),
+        'role': role,
+        'title': 'Отзывы студентов',
+    })
+
+
+@login_required
+@role_required(User.Roles.TEACHER, User.Roles.ADMIN)
+def review_detail(request, review_pk):
+    review = get_object_or_404(_visible_reviews(request.user), pk=review_pk)
+    role = get_role(request.user)
+    reply_form = TeacherReplyForm(instance=review)
+
+    if request.method == 'POST' and role == 'teacher':
+        action = request.POST.get('action')
+
+        if action == 'reply' and review.status == RS.PUBLISHED:
+            reply_form = TeacherReplyForm(request.POST, instance=review)
+            if reply_form.is_valid():
+                answer = reply_form.save(commit=False)
+                answer.replied_at = timezone.now()
+                answer.save()
+                messages.success(request, 'Ответ опубликован')
+                return redirect('onlinecourse:review_detail', review_pk=review.pk)
+
+        elif action == 'flag' and review.status == RS.PUBLISHED and not review.is_flagged:
+            reason = (request.POST.get('flag_reason') or '').strip()
+            if reason:
+                review.is_flagged = True
+                review.flag_reason = reason[:1000]
+                review.save(update_fields=['is_flagged', 'flag_reason', 'updated_at'])
+                messages.success(request, 'Жалоба отправлена администратору')
+                return redirect('onlinecourse:review_detail', review_pk=review.pk)
+            messages.error(request, 'Опишите причину жалобы.')
+
+    return render_by_role(request, 'review_detail', {
+        'review': review,
+        'reply_form': reply_form,
+        'role': role,
+        'can_reply': role == 'teacher' and review.status == RS.PUBLISHED,
+        'can_flag': role == 'teacher' and review.status == RS.PUBLISHED and not review.is_flagged,
+        'title': f"Отзыв: {review.course.course_name}",
+    })
+
+
+@login_required
+@role_required(User.Roles.ADMIN)
+@require_POST
+def review_moderate(request, review_pk):
+    review = get_object_or_404(Review.objects.exclude(status=RS.DRAFT), pk=review_pk)
+    action = request.POST.get('action')
+    note = (request.POST.get('moderation_note') or '').strip()
+
+    if action == 'dismiss_flag':
+        review.is_flagged = False
+        review.save(update_fields=['is_flagged', 'updated_at'])
+        messages.success(request, 'Жалоба снята')
+        return redirect('onlinecourse:review_detail', review_pk=review.pk)
+
+    new_status = {'publish': RS.PUBLISHED, 'block': RS.BLOCKED}.get(action)
+    if new_status is None:
+        messages.error(request, 'Неизвестное действие.')
+        return redirect('onlinecourse:review_detail', review_pk=review.pk)
+    if new_status == RS.BLOCKED and not note:
+        messages.error(request, 'При блокировке укажите причину — её увидит студент.')
+        return redirect('onlinecourse:review_detail', review_pk=review.pk)
+
+    review.status = new_status
+    review.moderated_by = request.user
+    review.moderated_at = timezone.now()
+    review.moderation_note = note
+    review.is_flagged = False
+    review.save()
+    messages.success(request, f"Статус изменён: {review.get_status_display()}")
+    return redirect('onlinecourse:review_detail', review_pk=review.pk)
+
+
+@login_required
+@role_required(User.Roles.ADMIN)
+@require_POST
+def review_delete(request, review_pk):
+    review = get_object_or_404(Review, pk=review_pk)
+    review.delete()
+    messages.success(request, 'Отзыв удалён окончательно')
+    return redirect('onlinecourse:review_list')
+
+
+@login_required
+@role_required(User.Roles.STUDENT)
+def review_edit(request, course_slug):
+    course = get_object_or_404(Course, slug=course_slug, status=Course.Status.PUBLISHED)
+
+    if not Enrollment.objects.filter(student=request.user, course=course).exists():
+        messages.error(request, 'Оставить отзыв могут только студенты этого курса.')
+        return redirect(course.get_absolute_url())
+
+    review = Review.objects.filter(course=course, student=request.user).first()
+
+    if review and review.status == RS.BLOCKED:
+        messages.error(request, 'Этот отзыв заблокирован администратором и не может быть изменён.')
+        return redirect('onlinecourse:my_reviews')
+
+    allow_draft = review is None or review.status == RS.DRAFT
+
+    if request.method == 'POST':
+        form = ReviewForm(request.POST, instance=review)
+        if form.is_valid():
+            action = request.POST.get('action', 'submit')
+            obj = form.save(commit=False)
+            obj.course = course
+            obj.student = request.user
+            obj.status = RS.DRAFT if (action == 'draft' and allow_draft) else RS.PUBLISHED
+            try:
+                with transaction.atomic():
+                    obj.save()
+            except IntegrityError:
+                messages.info(request, 'Отзыв уже сохранён.')
+                return redirect('onlinecourse:my_reviews')
+
+            if obj.status == RS.DRAFT:
+                messages.success(request, 'Черновик сохранён')
+            else:
+                messages.success(request, f"Спасибо! Ваша оценка: {obj.rating_label}")
+            return redirect('onlinecourse:my_reviews')
+    else:
+        form = ReviewForm(instance=review)
+
+    return render_by_role(request, 'review_form', {
+        'form': form,
+        'course': course,
+        'review': review,
+        'allow_draft': allow_draft,
+        'rating_choices': list(reversed(Review.Rating.choices)),  # 5→1: нужно для CSS-«звёзд»
+        'title': f"Отзыв: {course.course_name}",
+    })
+
+
+@login_required
+@role_required(User.Roles.STUDENT)
+def my_reviews(request):
+    reviews = Review.objects.filter(student=request.user).select_related('course')
+    to_review = (
+        Course.objects
+        .filter(enrollments__student=request.user, status=Course.Status.PUBLISHED)
+        .exclude(reviews__student=request.user)
+        .distinct()
+    )
+    return render_by_role(request, 'my_reviews', {
+        'reviews': reviews,
+        'to_review': to_review,
+        'title': 'Мои отзывы',
+    })
+
+
+@login_required
+@role_required(User.Roles.STUDENT)
+@require_POST
+def review_archive(request, review_pk):
+    review = get_object_or_404(Review, pk=review_pk, student=request.user)
+    if review.status == RS.BLOCKED:
+        messages.error(request, 'Заблокированный отзыв изменить нельзя.')
+    elif review.status != RS.ARCHIVED:
+        review.status = RS.ARCHIVED
+        review.save(update_fields=['status', 'updated_at'])
+        messages.success(request, 'Отзыв перенесён в архив. Вернуть его можно, отредактировав.')
+    return redirect('onlinecourse:my_reviews')
+
+
+CS = Certificate.Status
+ELIGIBLE_ENROLLMENT_STATUSES = ('completed',)
+NUMBER_RE = re.compile(r'^[A-Z0-9-]{4,32}$')
+
+
+# ----------------------------------------------------------------- помощники
+
+def _base_url(request):
+    return getattr(settings, 'SITE_URL', None) or request.build_absolute_uri('/')
+
+
+def _accessible(user):
+    role = get_role(user)
+    qs = Certificate.objects.select_related('student', 'course', 'issued_by')
+    if role == 'admin':
+        return qs
+    if role == 'teacher':
+        return qs.filter(course__author=user)
+    if role == 'student':
+        return qs.filter(student=user)
+    return qs.none()
+
+
+def _manageable(user):
+    role = get_role(user)
+    if role == 'admin':
+        return Certificate.objects.all()
+    if role == 'teacher':
+        return Certificate.objects.filter(course__author=user)
+    return Certificate.objects.none()
+
+
+def _eligible_enrollments(course):
+    return (
+        Enrollment.objects
+        .filter(course=course, status__in=ELIGIBLE_ENROLLMENT_STATUSES)
+        .exclude(student__certificates__course=course)
+        .select_related('student')
+    )
+
+
+@login_required
+@role_required(User.Roles.TEACHER)
+def certificate_create(request, course_slug):
+    course = get_object_or_404(
+        Course, slug=course_slug, author=request.user)
+    enrollments = list(_eligible_enrollments(course))
+    students = User.objects.filter(pk__in=[e.student_id for e in enrollments])
+
+    if request.method == 'POST':
+        base_url = _base_url(request)
+
+        if request.POST.get('action') == 'all':
+            created_count = 0
+            for enrollment in enrollments:
+                _, created = issue_certificate(
+                    student=enrollment.student, course=course, issued_by=request.user, base_url=base_url,
+                )
+                created_count += int(created)
+            messages.success(request, f'Выдано сертификатов: {created_count}. PDF формируются в фоне.')
+            return redirect('onlinecourse:certificate_list')
+
+        form = CertificateForm(request.POST, students=students)
+        if form.is_valid():
+            certificate, created = issue_certificate(
+                student=form.cleaned_data['student'], course=course,
+                issued_by=request.user, base_url=base_url,
+            )
+            if created:
+                messages.success(request, f'Сертификат {certificate.unique_number} выдан. PDF формируется.')
+            else:
+                messages.info(request, 'Этот студент уже получил сертификат.')
+            return redirect('onlinecourse:certificate_detail',
+                            certificate_pk=certificate.pk)  # PRG: после успеха — redirect
+    else:
+        form = CertificateForm(students=students)
+
+    return render_by_role(request, 'certificate_create', {
+        'course': course,
+        'form': form,
+        'eligible_count': len(enrollments),
+        'active_enrollments': Enrollment.objects.filter(
+            course=course, status=Enrollment.Status.ACTIVE).select_related('student'),
+        'title': f"Выдать сертификат: {course.course_name}",
+    })
+
+
+@login_required
+@role_required(User.Roles.TEACHER, User.Roles.ADMIN)
+def certificate_list(request):
+    role = get_role(request.user)
+    certificates = _accessible(request.user)
+
+    if role == 'teacher':
+        courses = Course.objects.filter(author=request.user).order_by('course_name')
+    else:
+        courses = Course.objects.filter(certificates__isnull=False).distinct().order_by('course_name')
+
+    selected = {key: request.GET.get(key, '').strip() for key in ('course', 'status', 'q')}
+    if selected['course'].isdigit():
+        certificates = certificates.filter(course_id=selected['course'])
+    if selected['status'] in dict(CS.choices):
+        certificates = certificates.filter(status=selected['status'])
+    if selected['q']:
+        certificates = certificates.filter(
+            Q(student_name__icontains=selected['q']) | Q(unique_number__icontains=selected['q'])
+        )
+
+    stats = certificates.aggregate(
+        total=Count('pk'),
+        ready=Count('pk', filter=Q(status=CS.READY)),
+        pending=Count('pk', filter=Q(status=CS.PENDING)),
+        failed=Count('pk', filter=Q(status=CS.FAILED)),
+    )
+    page_obj = Paginator(certificates, 10).get_page(request.GET.get('page'))
+    params = request.GET.copy()
+    params.pop('page', None)
+    return render_by_role(request, 'certificate_list', {
+        'page_obj': page_obj,
+        'stats': stats,
+        'courses': courses,
+        'status_choices': CS.choices,
+        'selected': selected,
+        'querystring': params.urlencode(),
+        'role': role,
+        'title': 'Сертификаты',
+    })
+
+
+@login_required
+def certificate_detail(request, certificate_pk):
+    certificate = get_object_or_404(_accessible(request.user), pk=certificate_pk)
+    role = get_role(request.user)
+    return render_by_role(request, 'certificate_detail', {
+        'certificate': certificate,
+        'verify_url': request.build_absolute_uri(certificate.verify_path),
+        'can_manage': role in ('teacher', 'admin'),
+        'role': role,
+        'title': f"Сертификат {certificate.unique_number}",
+    })
+
+
+@login_required
+def certificate_download(request, certificate_pk):
+    certificate = get_object_or_404(_accessible(request.user), pk=certificate_pk)
+
+    if not certificate.is_ready:
+        messages.info(request, 'PDF ещё формируется. Попробуйте через несколько секунд.')
+        return redirect('onlinecourse:certificate_detail', certificate_pk=certificate.pk)
+    try:
+        handle = certificate.file.open('rb')
+    except (FileNotFoundError, ValueError):
+        messages.error(request, 'Файл не найден. Попросите преподавателя создать PDF заново.')
+        return redirect('onlinecourse:certificate_detail', certificate_pk=certificate.pk)
+
+    return FileResponse(
+        handle, as_attachment=True,
+        filename=f'certificate-{certificate.unique_number}.pdf',
+        content_type='application/pdf',
+    )
+
+
+@login_required
+def certificate_status(request, certificate_pk):
+    certificate = get_object_or_404(_accessible(request.user), pk=certificate_pk)
+    return JsonResponse({
+        'status': certificate.status,
+        'label': certificate.get_status_display(),
+        'stuck': certificate.is_stuck,
+    })
+
+
+@login_required
+@role_required(User.Roles.TEACHER, User.Roles.ADMIN)
+@require_POST
+def certificate_regenerate(request, certificate_pk):
+    certificate = get_object_or_404(_manageable(request.user), pk=certificate_pk)
+    if certificate.status == CS.PENDING and not certificate.is_stuck:
+        messages.info(request, 'PDF уже формируется.')
+    else:
+        regenerate_certificate(certificate, _base_url(request))
+        messages.success(request, 'PDF создаётся заново.')
+    return redirect('onlinecourse:certificate_detail', certificate_pk=certificate.pk)
+
+
+@login_required
+@role_required(User.Roles.TEACHER, User.Roles.ADMIN)
+@require_POST
+def certificate_delete(request, certificate_pk):
+    certificate = get_object_or_404(_manageable(request.user), pk=certificate_pk)
+    number = certificate.unique_number
+    if certificate.file:
+        certificate.file.delete(save=False)
+    certificate.delete()
+    messages.success(request, f"Сертификат {number} удалён")
+    return redirect('onlinecourse:certificate_list')
+
+
+@login_required
+@role_required(User.Roles.TEACHER)
+@require_POST
+def enrollment_complete(request, course_slug, enrollment_pk):
+    enrollment = get_object_or_404(
+        Enrollment, pk=enrollment_pk,
+        course__slug=course_slug, course__author=request.user,
+    )
+    enrollment.status = Enrollment.Status.COMPLETED
+    enrollment.save(update_fields=['status'])
+    messages.success(request,
+                     f'{enrollment.student.get_full_name() or enrollment.student.username}: курс отмечен как завершённый.')
+    return redirect('onlinecourse:certificate_issue', course_slug=course_slug)
+
+
+@login_required
+@role_required(User.Roles.STUDENT)
+def my_certificates(request):
+    certificates = Certificate.objects.filter(student=request.user).select_related('course')
+    return render_by_role(request, 'my_certificates', {
+        'certificates': certificates,
+        'has_pending': any(c.status == CS.PENDING and not c.is_stuck for c in certificates),
+        'title': 'Мои сертификаты',
+    })
+
+
+def certificate_check(request):
+    number = (request.GET.get('number') or '').strip().upper().replace(' ', '')
+    error = ''
+    if request.GET.get('number') is not None:
+        if NUMBER_RE.match(number):
+            return redirect('onlinecourse:certificate_verify', number=number)
+        error = 'Введите номер в формате 2026-ABCD2345.'
+    return render(request, 'onlinecourse/certificate_check.html', {
+        'number': number, 'error': error, 'title': 'Проверка сертификата',
+    })
+
+
+def certificate_verify(request, number):
+    number = number.strip().upper()
+    certificate = None
+    if NUMBER_RE.match(number):
+        certificate = Certificate.objects.filter(unique_number=number).first()
+
+    return render(request, 'onlinecourse/certificate_verify.html', {
+        'certificate': certificate,
+        'number': number,
+        'title': 'Проверка сертификата',
+    }, status=200 if certificate else 404)
 
 
 def page_not_found(request, exception):

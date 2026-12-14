@@ -1,0 +1,38 @@
+{% load static %}
+<section class="course-reviews">
+    <main style="width: 98%;margin: 0 auto">
+        <header class="lesson-list-title">
+            <img src="{% static 'images/otziv-logo.png' %}" width="24" height="22" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em">Отзывы студентов</h2>
+        </header>
+
+        {% if review_stats.total %}
+        <div class="rv-summary">
+            <b>{{ review_stats.avg|floatformat:1 }}</b>
+            <span class="rv-stars-view">★★★★★</span>
+            <span>на основе отзывов: {{ review_stats.total }}</span>
+        </div>
+
+        {% for review in reviews %}
+        <article class="rv-card">
+            <div class="rv-card__head">
+                <span class="rv-card__name">{{ review.student.get_full_name|default:review.student.username }}</span>
+                <span class="rv-stars-view">{{ review.stars_on }}<span class="off">{{ review.stars_off }}</span></span>
+                <span class="rv-card__date">{{ review.created_at|date:"d.m.Y" }}</span>
+            </div>
+            {% if review.text %}
+            <p>{{ review.text|linebreaksbr }}</p>
+            {% endif %}
+            {% if review.teacher_reply %}
+            <div class="rv-reply">
+                <h4>Ответ учителя</h4>
+                {{ review.teacher_reply|linebreaksbr }}
+            </div>
+            {% endif %}
+        </article>
+        {% endfor %}
+        {% else %}
+        <p>Пока нет отзывов.</p>
+        {% endif %}
+    </main>
+</section>

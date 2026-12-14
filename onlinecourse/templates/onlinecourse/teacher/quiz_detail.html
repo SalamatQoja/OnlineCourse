@@ -4,74 +4,84 @@
 {% block teacher_content %}
 <div class="quiz-detail-page">
     <main class="quiz-detail-container">
-        <nav style="font-size:14px;color:#666;margin-bottom:15px;">
-            <a href="{{ lesson.module.course.get_absolute_url }}">{{ lesson.module.course.course_name }}</a> ›
-            <a href="{% url 'onlinecourse:module_detail' lesson.module.pk %}">{{ lesson.module.name }}</a> ›
-            <a href="{% url 'onlinecourse:lesson_detail' lesson.pk %}">{{ lesson.name }}</a> ›
-            <strong>Квиз</strong>
-        </nav>
-        <h2 style="color: #4e4848">Квиз: {{ lesson.name }}</h2>
+        <h2 style="color: #4e4848;font-size: 1.29em">Квиз: {{ lesson.name }}</h2>
         <div class="question-detail-inform">
-            <p><strong>Описание:</strong> {{ quiz.description|default:"—"|linebreaksbr }}</p>
-            <p><strong>Проходной балл:</strong> {{ quiz.pass_score }}%</p>
-            <p>
-                <strong>Попытки:</strong>
+            <p style="font-size: 0.9em"><strong>
+                <img src="/static/images/write-logo4.png" width="20" height="18">
+                Описание:</strong> {{ quiz.description|default:"—"|linebreaksbr }}</p>
+            <p style="margin-top: -10px;font-size: 0.9em"><strong>
+                <img src="/static/images/percent-logo.jpg" width="23" height="20">
+                Проходной балл:</strong> {{ quiz.pass_score }}%</p>
+            <p style="margin-top: -10px;font-size: 0.9em">
+                <strong>
+                    <img src="/static/images/try-loog.png" width="20" height="18">
+                    Попытки:</strong>
                 {% if quiz.max_attempts %} {{ quiz.max_attempts }}
                 {% else %} без ограничений {% endif %}
             </p>
-            <p>
-                <strong>Лимит времени:</strong>
+            <p style="margin-top: -10px;font-size: 0.9em">
+                <strong>
+                    <img src="/static/images/..png" width="23" height="20">
+                    Лимит времени:</strong>
                 {% if quiz.time_limit_minutes %} {{ quiz.time_limit_minutes }} мин
                 {% else %} без ограничений {% endif %}
             </p>
-            <p><strong>Вопросов:</strong> {{ quantity_quiz }}</p>
-            <p><strong>Максимум баллов:</strong> {{ total_points|default:0 }}</p>
+            <p style="margin-top: -10px;font-size: 0.9em;margin-left: 4px"><strong>
+                <img src="/static/images/status-logo.jpg" width="18" height="18">
+                Вопросов:</strong> {{ quantity_quiz }}</p>
+            <p style="margin-top: -10px;font-size: 0.9em"><strong>
+                <img src="/static/images/max-order-logo.png" width="23" height="20">
+                Максимум баллов:</strong> {{ quiz.total_points |default:0 }}</p>
         </div>
-        <h2 style="color: #4e4848">
+        <h2 style="color: #4e4848;border-bottom: dashed;border-bottom-color: red;padding-bottom: 5px">
             <img src="/static/images/status-logo.jpg" width="30" height="26" style="border-radius: 17px">
             Вопросы</h2>
+        {% for question in questions %}
+        <div class="quiz-list-block-card">
+            <div class="quiz-detail-card-inner">
+                <header class="quiz-detail-card-item">
+                    <h3>{{ forloop.counter }}. {{ question.text }}</h3>
+                    {% if is_owner %}
+                    <div class="quiz-detail-actions">
+                        <a href="{% url 'onlinecourse:quiz_update' question_pk=question.pk %}">✏️</a>
+                        <form action="{% url 'onlinecourse:question_delete' question_pk=question.pk %}"
+                              method="post">
+                            {% csrf_token %}
+                            <button type="submit" class="teacher-courses-remove-btn"></button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </header>
+                <small style="margin-top: -30px;color: green">{{ question.get_type_display }},<span
+                        style="color: green;font-size: 1.4em">{{ question.points }}</span>балл.</small>
 
-        {% for question in quiz.questions.all %}
-        <div class="question-block"
-             style="border:1px solid #ddd;padding:12px;margin-bottom:15px;border-radius:6px;">
-            <h3>
-                {{ forloop.counter }}. <strong style="color: green">{{ question.text }}</strong>
-                <small style="color:#666;">
-                    ({{ question.get_type_display }}, <strong style="color: #1c1cbd">{{question.points }}</strong>
-                    балл{{ question.points|pluralize:"а,ов" }})
-                </small>
-            </h3>
+                {% if question.problem %}
+                <p style="color:#c00;">⚠ {{ question.problem }}</p>
+                {% endif %}
 
-            {% if question.explanation %}
-            <p style="color:#888;"><em>Пояснение: {{ question.explanation }}</em></p>
-            {% endif %}
+                {% if question.explanation %}
+                <p><em>{{ question.explanation }}</em></p>
+                {% endif %}
 
-            {% if question.type == 'text' %}
-            <p style="color:#888;"><em>Свободный ответ (без вариантов)</em></p>
-            {% else %}
-            {% for option in question.options.all %}
-            <div>
-                {% if option.is_correct %}✅{% else %}⬜{% endif %}
-                {{ option.text }}
+                {% for option in question.options.all %}
+                <div>{% if option.is_correct %}
+                    <img src="/static/images/active-status.png" width="20" height="20" style="border-radius: 17px">
+                    {% else %}
+                    <img src="/static/images/white-circle-logo-jpg.jpg" width="20" height="20"
+                         style="border-radius: 17px">
+                    {% endif %} {{ option.text }}
+                </div>
+                {% endfor %}
             </div>
-            {% empty %}
-            <div style="color:#c00;">
-                <img src="/static/images/not report2.jpg" width="40" height="36" style="border-radius: 17px">
-                Нет вариантов ответа!
-            </div>
-            {% endfor %}
-            {% endif %}
-
         </div>
         {% empty %}
-        <div style="color:#c00;">
-            <img src="/static/images/not report2.jpg" width="40" height="36" style="border-radius: 17px">
-            Вопросов пока нет
+        <div class="project-list-not-report">
+            <img src="{% static 'images/not report2.jpg' %}" width="50" height="43" alt="Модули">
+            <p>Вопросов пока нет</p>
         </div>
         {% endfor %}
 
         <hr>
     </main>
-
 </div>
 {% endblock %}

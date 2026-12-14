@@ -7,8 +7,8 @@
         <header class="category-detail-inform-inner">
             <div class="category-detail-title-item">
                 <div class="category-detail-title">
-                    <img src="/static/images/category-logo.png" width="20" height="20">
-                    <h2 style="color: #4e4848">Категория: {{ category.name }}</h2>
+                    <img src="/static/images/category-logo.png" width="19" height="17">
+                    <h2 style="color: #4e4848;font-size: 1.24em">Категория: {{ category.name }}</h2>
                 </div>
                 <a href="{% url 'onlinecourse:category_list' %}" class="c category-detail-previous">Назад</a>
             </div>
@@ -19,14 +19,14 @@
                 <div class="categories-course-card">
                     <a href="{{ course.get_absolute_url }}">
                         {% if course.cover %}
-                        <img src="{{ course.cover.url }}" alt="{{ course.title }}" class="categories-course-image">
+                        <img src="{{ course.cover.url }}" alt="{{ course.title }}" width="60%" height="170px">
                         {% endif %}
                         <h3>{{ course.course_name }}</h3>
                         <p class="authors">{{ course.display_authors }}</p>
-                        <p class="year">{{ course.language }}</p>
-                        <p class="level">{{ course.get_level_display }}</p>
-                        <p class="price">{{ course.price }} сум</p>
-                        <p class="status">{{ course.get_status_display }}</p>
+                        <p style="font-size: 0.88em;margin-top: -10px">{{ course.language }}</p>
+                        <p  style="font-size: 0.88em;margin-top: -10px">{{ course.get_level_display }}</p>
+                        <p  style="font-size: 0.88em;margin-top: -10px">{{ course.price }} сум</p>
+                        <p  style="font-size: 0.88em;margin-top: -10px">{{ course.get_status_display }}</p>
                         <p class="tags">
                             {{ course.tags.all|join:", " }}
                         </p>

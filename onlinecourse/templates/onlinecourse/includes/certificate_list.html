@@ -1,0 +1,139 @@
+{% load static %}
+<div class="qp">
+    <main class="qp-container">
+        <header class="lesson-list-title" style="display: flex;flex-direction: row;align-items: center">
+            <img src="{% static 'images/result-logo.png' %}" width="22" height="20" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em;margin-left: -5px;margin-top: 10px">{{ title }}</h2>
+        </header>
+        <div class="quiz-results-stats" style="margin-top: -5px;margin-bottom: 10px">
+            <div class="qp-stat-certificate-total"><b>{{ stats.total }}</b><span>всего</span></div>
+            <div class="qp-stat-certificate-ready"><b>{{ stats.ready }}</b><span>готовы</span></div>
+            <div class="qp-stat-certificate-built"><b>{{ stats.pending }}</b><span>формируются</span></div>
+            <div class="qp-stat-certificate-error"><b>{{ stats.failed }}</b><span>с ошибкой</span></div>
+        </div>
+
+        {% if role == 'teacher' and courses %}
+        <div class="qp-card">
+            <h3>
+                <img src="{% static 'images/view-left-logo.png' %}" width="22" height="20" alt="Уроки">
+                Выдать сертификат</h3>
+            <p class="qa-meta">Выберите курс — откроется список студентов, которые его завершили.</p>
+            <div class="qp-actions">
+                {% for c in courses %}
+                <a href="{% url 'onlinecourse:certificate_create' course_slug=c.slug %}"
+                   class="qp-btn qp-btn--ghost qp-btn--small">{{ c.course_name }}</a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <form method="get" class="cert-filters">
+            <select name="course">
+                <option value="">Все курсы</option>
+                {% for c in courses %}
+                <option value="{{ c.pk }}"
+                        {% if selected.course== c.pk|stringformat:
+                "s" %}selected{% endif %}>
+                {{ c.course_name }}
+                </option>
+                {% endfor %}
+            </select>
+
+            <select name="status">
+                <option value="">Все статусы</option>
+                {% for value, label in status_choices %}
+                <option value="{{ value }}" {% if selected.status== value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+
+            <input type="search" name="q" value="{{ selected.q }}" placeholder="Студент или номер…">
+
+            <button type="submit" class="qp-btn qp-btn--small">Найти</button>
+            <a href="{% url 'onlinecourse:certificate_list' %}" class="qp-btn qp-btn--ghost qp-btn--small">Сбросить</a>
+        </form>
+
+        {% if page_obj %}
+        <div class="qp-table-wrap">
+            <table class="qp-table">
+                <thead>
+                <tr>
+                    <th>Номер</th>
+                    <th>Студент</th>
+                    <th>Имя</th>
+                    <th>Курс</th>
+                    <th>Дата выдачи</th>
+                    <th>PDF</th>
+                    <th>Действия</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for c in page_obj %}
+                <tr>
+                    <td style="color: #5c5a5a"><span class="cert-number">{{ c.unique_number }}</span></td>
+                    <td style="width: 5%">
+                        {% if student.photo %}
+                        <img src="{{ student.photo.url }}" alt="{{ attempt.username }}" class="users-avatar">
+                        {% else %}
+                        <img src="{% static 'images/person1.png' %}" alt="{{ u.username }}" class="user-avatar">
+                        {% endif %}
+                    </td>
+                    <td style="color: #5c5a5a">
+                        <strong>{{ c.student_name }}</strong><br>
+                        <small>{{ c.student.username }}</small>
+                    </td>
+                    <td style="color: #5c5a5a">{{ c.course_title }}</td>
+                    <td style="color: #5c5a5a">{{ c.issued_at|date:"d.m.Y" }}</td>
+                    <td>
+                        {% if c.is_stuck %}
+                        <span class="cert-badge cert-st-failed">Завис</span>
+                        {% else %}
+                        <span class="cert-badge cert-st-{{ c.status }}">{{ c.get_status_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="qp-actions">
+                            <a href="{% url 'onlinecourse:certificate_detail' certificate_pk=c.pk %}"
+                               class="qp-btn qp-btn--small">Открыть</a>
+                            {% if c.is_ready %}
+                            <a href="{% url 'onlinecourse:certificate_download' certificate_pk=c.pk %}"
+                               class="qp-btn qp-btn--ghost qp-btn--small">Скачать</a>
+                            {% endif %}
+                            {% if c.status == 'failed' or c.is_stuck %}
+                            <form method="post"
+                                  action="{% url 'onlinecourse:certificate_regenerate' certificate_pk=c.pk %}">
+                                {% csrf_token %}
+                                <button type="submit" class="qp-btn qp-btn--ghost qp-btn--small">Повторить</button>
+                            </form>
+                            {% endif %}
+                            <form method="post" action="{% url 'onlinecourse:certificate_delete' certificate_pk=c.pk %}"
+                                  onsubmit="return confirm('Удалить сертификат {{ c.unique_number }}?');">
+                                {% csrf_token %}
+                                <button type="submit" class="qp-btn qp-btn--danger qp-btn--small">Удалить</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <div class="cert-pager">
+            {% if page_obj.has_previous %}
+            <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}"
+               class="qp-btn qp-btn--ghost qp-btn--small">← Назад</a>
+            {% endif %}
+            <span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}
+            <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}"
+               class="qp-btn qp-btn--ghost qp-btn--small">Вперёд →</a>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% else %}
+        <p class="qp-empty">Сертификатов пока нет.</p>
+        {% endif %}
+    </main>
+</div>

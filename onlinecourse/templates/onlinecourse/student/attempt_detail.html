@@ -1,0 +1,160 @@
+{% extends "onlinecourse/student/layout.html" %}
+
+{% load static %}
+{% block student_content %}
+
+<nav style="font-size:14px;color:#666;margin-bottom:15px;">
+    <a href="{{ course.get_absolute_url }}">{{ course.course_name }}</a> ›
+    <a href="{% url 'onlinecourse:quiz_detail' lesson_pk=lesson.pk %}">
+        {{ lesson.name }}
+    </a> ›
+    <strong>Результат</strong>
+</nav>
+<h1>{{ lesson.name }}</h1>
+<div style="text-align:center;padding:25px;
+            background:{% if attempt.passed %}#e8f5e9{% else %}#ffebee{% endif %};
+            border-radius:12px;margin-bottom:25px">
+
+    <p style="font-size:56px;margin:0;line-height:1;">
+        {% if attempt.passed %}✅{% else %}❌{% endif %}
+    </p>
+
+    <p style="font-size:28px;margin:15px 0 5px 0;">
+        <strong>{{ attempt.score }} / {{ attempt.max_score }}</strong>
+        <span style="color:#666;">({{ attempt.percent }}%)</span>
+    </p>
+
+    <p style="margin:5px 0;">
+        {% if attempt.passed %}
+        <strong style="color:green;">Тест пройден</strong>
+        {% else %}
+        <strong style="color:#c00;">
+            Нужно {{ quiz.pass_score }}% для прохода
+        </strong>
+        {% endif %}
+    </p>
+
+    <p style="color:#666;font-size:14px;margin:10px 0 0 0;">
+        Попытка №{{ attempt.attempt_number|default:attempt.pk }}
+        {% if attempts_used %}
+        · всего попыток: {{ attempts_used }}
+        {% endif %}
+        {% if attempts_left is not None %}
+        · осталось: {{ attempts_left }}
+        {% endif %}
+    </p>
+
+    {% if is_owner and not is_student %}
+    <p style="color:#888;font-size:13px;margin:5px 0 0 0;">
+        Студент: {{ attempt.student.get_full_name|default:attempt.student.username }}
+    </p>
+    {% endif %}
+</div>
+
+{# ============ ВРЕМЯ ============ #}
+<div style="background:#f8f9fa;padding:12px;border-radius:8px;margin-bottom:20px;font-size:14px;">
+    <p style="margin:4px 0;">
+        <strong>Начало:</strong>
+        {{ attempt.started_at|date:"d.m.Y H:i:s" }}
+    </p>
+    {% if attempt.completed_at %}
+    <p style="margin:4px 0;">
+        <strong>Окончание:</strong>
+        {{ attempt.completed_at|date:"d.m.Y H:i:s" }}
+    </p>
+    <p style="margin:4px 0;">
+        <strong>Длительность:</strong>
+        {{ attempt.completed_at|timeuntil:attempt.started_at }}
+        {# или вычислять в модели: duration #}
+    </p>
+    {% endif %}
+</div>
+
+{# ============ РАЗБОР ============ #}
+{% if answers %}
+<h2>Разбор ответов</h2>
+
+{% if not show_correct %}
+<p style="background:#fff3cd;padding:10px;border-radius:6px;color:#856404;">
+    ⚠ Правильные ответы будут показаны после того, как закончатся попытки.
+</p>
+{% endif %}
+
+{% for a in answers %}
+<div style="border:1px solid #ddd;padding:12px;margin-bottom:12px;border-radius:8px;
+                    background:{% if a.is_correct %}#f1f8e9{% else %}#fff8e1{% endif %};">
+
+    <p style="margin:0 0 6px 0;">
+        <strong>{{ forloop.counter }}. {{ a.question.text }}</strong>
+        <small style="color:#888;">
+            ({{ a.question.get_type_display }}, {{ a.question.points }} б.)
+        </small>
+    </p>
+
+    <p style="margin:6px 0;">
+        {% if a.is_correct %}✅{% else %}❌{% endif %}
+        <strong>{{ a.points_awarded }}</strong> из {{ a.question.points }}
+    </p>
+
+    <p style="margin:6px 0;">
+        <strong>Ваш ответ:</strong>
+        {% if a.question.type == 'text' %}
+        {{ a.text_answera|default:"—" }}
+        {% elif a.selected_option %}
+        {{ a.selected_option.text }}
+        {% else %}
+        —
+        {% endif %}
+    </p>
+
+    {% if show_correct %}
+    <p style="margin:6px 0;">
+        <strong>Правильный ответ:</strong>
+        {% if a.question.type == 'text' %}
+        {{ a.question.correct_text|default:"—" }}
+        {% else %}
+        {% for opt in a.question.options.all %}
+        {% if opt.is_correct %}
+        {{ opt.text }}{% if not forloop.last %}, {% endif %}
+        {% endif %}
+        {% empty %}
+        —
+        {% endfor %}
+        {% endif %}
+    </p>
+    {% endif %}
+
+    {% if a.question.explanation %}
+    <p style="margin:6px 0;color:#666;">
+        <em>{{ a.question.explanation }}</em>
+    </p>
+    {% endif %}
+</div>
+{% endfor %}
+{% endif %}
+
+{# ============ КНОПКИ ============ #}
+<hr style="margin:25px 0;">
+
+<div style="display:flex;gap:10px;flex-wrap:wrap;">
+
+    <a href="{% url 'onlinecourse:quiz_detail' lesson_pk=lesson.pk %}"
+       class="btn btn-secondary">
+        ← К квизу
+    </a>
+
+    <a href="{% url 'onlinecourse:attempt_answer_list' attempt_pk=attempt.pk %}"
+       class="btn btn-outline-secondary">
+        📋 Мои ответы
+    </a>
+
+    {% if is_student and can_retry %}
+    <a href="{% url 'onlinecourse:quiz_attempt' quiz_pk=quiz.pk %}"
+       class="btn btn-primary">
+        ▶ Пройти снова
+    </a>
+    {% endif %}
+
+</div>
+
+{% endblock %}

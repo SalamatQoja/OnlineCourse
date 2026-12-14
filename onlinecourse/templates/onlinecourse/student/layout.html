@@ -7,15 +7,46 @@
         <div class="project-page-top">
             <header class="project-page-menu">
                 <div class="project-page-menu-inner">
-                    <a href="{% url 'onlinecourse:course_list' %}" class="teacher-page-a">Курс</a>
-                    <a href="{% url 'onlinecourse:category_list' %}" class="teacher-page-a">Категорий</a>
-                    {% if user_role == 'admin' %}
-                    <a href="{% url 'onlinecourse:category_create' %}" class="teacher-page-a">Создать категорий</a>
-                    {% endif %}
-                    <a href="{% url 'onlinecourse:module_list' %}" class="teacher-page-a">Модуль</a>
-                    <a href="{% url 'onlinecourse:lesson_list' %}" class="teacher-page-a">Уроки</a>
-                    <a href="{% url 'onlinecourse:my_enrollments' %}" class="teacher-page-a">Мой записы</a>
-                    <a href="{% url 'onlinecourse:my_progress' %}" class="teacher-page-a">Мой прогресс</a>
+                    <div style="display: flex;flex-direction: row;align-items: center;gap: 7px">
+                        <img src="{% static 'images/course-logo4.png' %}" width="22" height="22" alt="Уроки"
+                             style="border-radius: 30%">
+                        <a href="{% url 'onlinecourse:course_list' %}" class="teacher-page-a">Курс</a>
+                    </div>
+                    <div style="display: flex;flex-direction: row;align-items: center;gap: 7px">
+                        <img src="{% static 'images/category-logo.png' %}" width="20" height="20" alt="Уроки"
+                             style="border-radius: 30%">
+                        <a href="{% url 'onlinecourse:category_list' %}" class="teacher-page-a">Категорий</a>
+                    </div>
+                    <div style="display: flex;flex-direction: row;align-items: center;gap: 5px">
+                        <img src="{% static 'images/module-logo.jpg' %}" width="20" height="20" alt="Уроки"
+                             style="border-radius: 30%">
+                        <a href="{% url 'onlinecourse:module_list' %}" class="teacher-page-a">Модуль</a>
+                    </div>
+                    <div style="display: flex;flex-direction: row;align-items: center">
+                        <img src="{% static 'images/book-logo.png' %}" width="33" height="32" alt="Уроки"
+                             style="border-radius: 30%">
+                        <a href="{% url 'onlinecourse:lesson_list' %}" class="teacher-page-a">Уроки</a>
+                    </div>
+                    <div style="display: flex;flex-direction: row;align-items: center;gap: 7px">
+                        <img src="{% static 'images/course-logo4.png' %}" width="22" height="22" alt="Уроки"
+                             style="border-radius: 30%">
+                        <a href="{% url 'onlinecourse:my_enrollments' %}" class="teacher-page-a">Мой записы</a>
+                    </div>
+                    <div style="display: flex;flex-direction: row;align-items: center">
+                        <img src="{% static 'images/book-logo.png' %}" width="33" height="32" alt="Уроки"
+                             style="border-radius: 30%">
+                        <a href="{% url 'onlinecourse:my_progress' %}" class="teacher-page-a">Мой прогресс</a>
+                    </div>
+                    <a href="{% url 'onlinecourse:my_attempts' %}" class="teacher-page-a">Мои тесты</a>
+                    <a href="{% url 'onlinecourse:my_assignments' %}" class="teacher-page-a">Мой задания</a>
+                    <div style="display: flex;flex-direction: row;align-items: center">
+                        <a href="{% url 'onlinecourse:my_reviews' %}"
+                           class="sl-link {% if nav_active == 'reviews' %}is-active{% endif %}" class="teacher-page-a">⭐
+                            Отзывы</a>
+                    </div>
+                    <a href="{% url 'onlinecourse:my_certificates' %}"
+                       class="sl-link {% if nav_active == 'certificates' %}is-active{% endif %}" class="teacher-page-a">🎓Мой сертификаты
+                    </a>
                 </div>
 
                 <aside class="users-autenticate">
@@ -49,4 +80,6 @@
         </div>
     </div>
 </div>
+
+<script src="{% static 'javascript/layout.js' %}" defer></script>
 {% endblock %}

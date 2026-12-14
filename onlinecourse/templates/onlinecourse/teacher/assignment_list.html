@@ -1,0 +1,89 @@
+{% extends "onlinecourse/teacher/layout.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block teacher_content %}
+<div class="assignment-list-page">
+    <main class="assignment-list-container">
+        <header class="quiz-list-title">
+            <div class="teacher-courses-list-title">
+                <img src="/static/images/my-quiz-list-logo.png" width="33" height="28">
+                <h2 style="color: #4e4848;font-size: 1.29em">Мои задания</h2>
+            </div>
+            <div class="teacher-courses-list-search-row">
+                <input type="text" placeholder="найти..." class="teacher-courses-list-input">
+            </div>
+        </header>
+        
+        {% if page_obj %}
+        <div class="qp-table-wrap">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>Курс / урок</th>
+                    <th>Задание</th>
+                    <th>Назначено</th>
+                    <th>Срок сдачи</th>
+                    <th>Макс. балл</th>
+                    <th>Сдано</th>
+                    <th>Ждёт проверки</th>
+                    <th>Действия</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for a in page_obj %}
+                <tr>
+                    <td>
+                        <strong>{{ a.lesson.name }}</strong><br>
+                        <small style="color: #5a5959">{{ a.lesson.module.course.course_name }}</small>
+                    </td>
+                    <td style="color: #5a5959">{{ a.title }}</td>
+                    <td style="color: #5a5959">{{ a.created_at|date:"d.m.Y H:i" }}</td>
+                    <td>
+                        {% if a.due_at %}
+                        <span style="color: #5a5959">{{ a.due_at|date:"d.m.Y H:i" }}</span>
+                        {% else %}
+                        —
+                        {% endif %}
+                    </td>
+                    <td style="color: green">{{ a.max_score }}</td>
+                    <td style="color: green">{{ a.submissions_total }}</td>
+                    <td>
+                        {% if a.pending_count %}
+                        <span class="qp-badge st-submitted" style="color: yellow">{{ a.pending_count }}</span>
+                        {% else %}
+                        0
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'onlinecourse:assignment_view' assignment_pk=a.pk %}"
+                           class="qp-btn qp-btn--small">Открыть</a>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% if page_obj.has_other_pages %}
+            <div class="client-page-pagination">
+                {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}" class="client-pagination-previous"> <img
+                        src="/static/images/previous.png"
+                        height="30px"></a>
+                {% endif %}
+
+                <span style="color: #5c5a5a">Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+
+                {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}" class="client-pagination-next"><img
+                        src="/static/images/next-logo.png"
+                        height="30px"></a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+        {% else %}
+        <p class="qp-empty">Заданий пока нет. Создайте первое на странице урока.</p>
+        {% endif %}
+    </main>
+</div>
+{% endblock %}

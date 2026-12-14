@@ -1,0 +1,123 @@
+{% load static %}
+<div class="qp">
+    <main class="qp-container">
+        <nav class="qp-crumbs">
+            {% if can_manage %}
+            <a href="{% url 'onlinecourse:certificate_list' %}">Сертификаты</a>
+            {% else %}
+            <a href="{% url 'onlinecourse:my_certificates' %}">Мои сертификаты</a>
+            {% endif %}
+            › <strong>{{ certificate.unique_number }}</strong>
+        </nav>
+
+        <header class="lesson-list-title" style="display: flex;flex-direction: row;align-items: center">
+            <img src="{% static 'images/result-logo.png' %}" width="22" height="20" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em;margin-left: -5px;margin-top: 10px">Сертификат</h2>
+        </header>
+        <div class="qp-card">
+            <dl class="qp-info">
+                <div>
+                    <dt>Номер</dt>
+                    <dd><span class="cert-number">{{ certificate.unique_number }}</span></dd>
+                </div>
+                <div>
+                    <dt>
+                        <img src="{% static 'images/person1.png' %}" width="22" height="20" alt="Уроки">
+                        Студент
+                    </dt>
+                    <dd>{{ certificate.student_name }}</dd>
+                </div>
+                <div>
+                    <dt>
+                        <img src="{% static 'images/course-logo2.png' %}" width="22" height="20" alt="Уроки">
+                        Курс
+                    </dt>
+                    <dd>{{ certificate.course_title }}</dd>
+                </div>
+                <div>
+                    <dt>
+                        <img src="{% static 'images/calendar-logo.png' %}" width="19" height="19" alt="Уроки">
+                        Дата выдачи
+                    </dt>
+                    <dd>{{ certificate.issued_at|date:"d.m.Y" }}</dd>
+                </div>
+                <div>
+                    <dt>Выдал</dt>
+                    <dd>{{ certificate.issued_by.get_full_name|default:certificate.issued_by.username|default:"—" }}
+                    </dd>
+                </div>
+                <div>
+                    <dt style="font-weight: 600">
+                        <img src="{% static 'images/file-logo.jpg' %}" width="22" height="20" alt="Уроки">
+                        PDF
+                    </dt>
+                    <dd>
+                        {% if certificate.is_stuck %}
+                        <span class="cert-badge cert-st-failed">Завис</span>
+                        {% else %}
+                        <span class="cert-badge cert-st-{{ certificate.status }}">{{ certificate.get_status_display }}</span>
+                        {% endif %}
+                    </dd>
+                </div>
+            </dl>
+
+            {# PDF создаётся в фоне: страница сама проверяет статус и обновляется, когда файл готов #}
+            {% if certificate.status == 'pending' and not certificate.is_stuck %}
+            <div class="cert-wait"
+                 data-cert-status-url="{% url 'onlinecourse:certificate_status' certificate_pk=certificate.pk %}">
+                <span class="cert-spinner"></span>
+                <span>PDF формируется… Страница обновится сама.</span>
+            </div>
+            {% endif %}
+
+            {% if certificate.status == 'failed' or certificate.is_stuck %}
+            <div class="cert-errorbox">
+                Не удалось создать PDF.
+                {% if can_manage %}
+                {% if certificate.error %}Причина: {{ certificate.error }}{% endif %}
+                {% else %}
+                Обратитесь к преподавателю.
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <div class="qp-footer">
+                {% if certificate.is_ready %}
+                <a href="{% url 'onlinecourse:certificate_download' certificate_pk=certificate.pk %}"
+                   class="qp-btn">⬇ Скачать PDF</a>
+                {% endif %}
+
+                {% if can_manage %}
+                {% if certificate.status != 'pending' or certificate.is_stuck %}
+                <form method="post"
+                      action="{% url 'onlinecourse:certificate_regenerate' certificate_pk=certificate.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="qp-btn qp-btn--ghost">↻ Создать PDF заново</button>
+                </form>
+                {% endif %}
+                <form method="post" action="{% url 'onlinecourse:certificate_delete' certificate_pk=certificate.pk %}"
+                      onsubmit="return confirm('Удалить сертификат {{ certificate.unique_number }}?');">
+                    {% csrf_token %}
+                    <button type="submit" class="qp-btn qp-btn--danger">🗑 Удалить</button>
+                </form>
+                {% endif %}
+            </div>
+
+            <div class="cert-verify-box">
+                <strong>Проверка подлинности</strong><br>
+                Любой человек может проверить сертификат по ссылке или по QR-коду в PDF:<br>
+                <a href="{{ verify_url }}" target="_blank" rel="noopener">{{ verify_url }}</a>
+            </div>
+        </div>
+
+        <div class="qp-footer">
+            {% if can_manage %}
+            <a href="{% url 'onlinecourse:certificate_list' %}" class="qp-btn qp-btn--ghost">← Все сертификаты</a>
+            {% else %}
+            <a href="{% url 'onlinecourse:my_certificates' %}" class="qp-btn qp-btn--ghost">← Мои сертификаты</a>
+            {% endif %}
+        </div>
+    </main>
+</div>
+
+<script src="{% static 'javascript/certificate_status.js' %}" defer></script>

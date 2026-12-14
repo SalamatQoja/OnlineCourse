@@ -1,12 +1,11 @@
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
-from .models import Lesson, Quiz
+from onlinecourse.models import Lesson, Quiz
 
 
 @receiver(post_save, sender=Lesson)
 def ensure_quiz_for_quiz_lesson(sender, instance, **kwargs):
-
     if instance.type == Lesson.Type.QUIZ:
         Quiz.objects.get_or_create(
             lesson=instance,

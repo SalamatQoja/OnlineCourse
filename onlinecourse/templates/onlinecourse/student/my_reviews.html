@@ -1,0 +1,92 @@
+{% extends "onlinecourse/student/layout.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block student_content %}
+
+<div class="my-reviews">
+    <main style="width: 98%;margin: 0 auto">
+        <header class="lesson-list-title">
+            <img src="{% static 'images/otziv-logo.png' %}" width="24" height="22" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em">Мои отзывы</h2>
+        </header>
+
+
+        {% if to_review %}
+        <div class="qp-card">
+            <h3>Вы ещё не оценили</h3>
+            <ul class="qp-list">
+                {% for course in to_review %}
+                <li>
+                    {{ course.course_name }} —
+                    <a href="{% url 'onlinecourse:review_edit' course_slug=course.slug %}">оставить отзыв</a>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if reviews %}
+        <div class="qp-table-wrap">
+            <table class="qp-table">
+                <thead>
+                <tr>
+                    <th>Курс</th>
+                    <th>Оценка</th>
+                    <th>Отзыв</th>
+                    <th>Статус</th>
+                    <th>Дата</th>
+                    <th>Действия</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for review in reviews %}
+                <tr style="color: #5c5a5a">
+                    <td>{{ review.course.course_name }}</td>
+                    <td>
+                        <span class="rv-stars-view">{{ review.stars_on }}<span class="off">{{ review.stars_off }}</span></span>
+                    </td>
+                    <td>
+                        {% if review.text %}
+                        {{ review.text|truncatechars:70 }}
+                        {% else %}
+                        <small>только оценка</small>
+                        {% endif %}
+                        {% if review.teacher_reply %}
+                        <br><small>💬 Есть ответ учителя</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="rv-badge rv-st-{{ review.status_key }}">{{ review.status_label }}</span>
+                        {% if review.status == 'blocked' and review.moderation_note %}
+                        <br><small>{{ review.moderation_note }}</small>
+                        {% endif %}
+                    </td>
+                    <td>{{ review.updated_at|date:"d.m.Y H:i" }}</td>
+                    <td>
+                        <div class="qp-actions">
+                            {# заблокированный отзыв студент менять не может #}
+                            {% if review.status != 'blocked' %}
+                            <a href="{% url 'onlinecourse:review_edit' course_slug=review.course.slug %}"
+                               class="qp-btn qp-btn--ghost qp-btn--small">Изменить</a>
+                            {% endif %}
+                            {% if review.status != 'archived' and review.status != 'blocked' %}
+                            <form method="post" action="{% url 'onlinecourse:review_archive' review_pk=review.pk %}"
+                                  onsubmit="return confirm('Убрать отзыв в архив?');">
+                                {% csrf_token %}
+                                <button type="submit" class="qp-btn qp-btn--ghost qp-btn--small">Убрать</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="qp-empty">Вы ещё не писали отзывов.</p>
+        {% endif %}
+    </main>
+</div>
+{% endblock %}

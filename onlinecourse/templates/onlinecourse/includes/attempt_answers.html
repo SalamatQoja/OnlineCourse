@@ -1,0 +1,155 @@
+{% load static %}
+
+<div class="quiz-results-page">
+    <main class="quiz-results-container">
+        <header class="lesson-list-title" style="display: flex;flex-direction: row;align-items: center">
+            <img src="{% static 'images/result-logo.png' %}" width="22" height="20" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em;margin-left: -5px">Ответы: {{ quiz.lesson.name }}</h2>
+        </header>
+        <div class="qp-card">
+            <dl class="qp-info">
+                <div>
+                    <dt>Курс</dt>
+                    <dd>{{ course.course_name }}</dd>
+                </div>
+                <div>
+                    <dt>Урок</dt>
+                    <dd>{{ quiz.lesson.name }}</dd>
+                </div>
+                <div>
+                    <dt>Студент</dt>
+                    <dd>{{ attempt.student.get_full_name|default:attempt.student.username }}</dd>
+                </div>
+                <div>
+                    <dt>Попытка</dt>
+                    <dd>№{{ attempt.number }}{% if quiz.max_attempts %} из {{ quiz.max_attempts }}
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Начало</dt>
+                    <dd>{{ attempt.started_at|date:"d.m.Y H:i" }}</dd>
+                </div>
+                <div>
+                    <dt>Окончание</dt>
+                    <dd>{% if attempt.completed_at %}{{ attempt.completed_at|date:"d.m.Y H:i" }}
+                        {% else %}—
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Длительность</dt>
+                    <dd>{{ attempt.duration_display }}</dd>
+                </div>
+                <div>
+                    <dt>Статус</dt>
+                    <dd><span class="qp-badge st-{{ attempt.status }}">{{ attempt.get_status_display }}</span></dd>
+                </div>
+                <div>
+                    <dt>Баллы</dt>
+                    <dd>{{ attempt.score }} / {{ attempt.max_score }}</dd>
+                </div>
+                <div>
+                    <dt>Процент</dt>
+                    <dd>{{ attempt.percent }}%</dd>
+                </div>
+                <div>
+                    <dt>Оценка</dt>
+                    <dd>{{ attempt.grade|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Результат</dt>
+                    <dd>
+                        {% if attempt.status == 'completed' %}
+                        {% if attempt.passed %}<span class="qp-pass">пройден</span>
+                        {% else %}<span class="qp-fail">не пройден</span>
+                        {% endif %}
+                        {% elif attempt.status == 'expired' %}<span class="qp-fail">время вышло</span>
+                        {% else %}—
+                        {% endif %}
+                    </dd>
+                </div>
+            </dl>
+        </div>
+
+        {% if answers %}
+        <div class="qp-table-wrap">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th style="width:40px;">№</th>
+                    <th>Вопрос</th>
+                    <th>{% if is_student %}Ваш ответ
+                        {% else %}Ответ студента
+                        {% endif %}
+                    </th>
+                    {% if show_correct %}
+                    <th>Правильный ответ</th>
+                    {% endif %}
+                    <th style="width:90px;">Баллы</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for a in answers %}
+                <tr class="{% if a.is_correct %}qp-row--ok{% else %}qp-row--bad{% endif %}">
+                    <td>{{ forloop.counter }}</td>
+                    <td>
+                        {{ a.question.text }}<br>
+                        <small>{{ a.question.get_type_display }} · {{ a.question.points }} б.</small>
+                    </td>
+                    <td>
+                        {% if a.question.type == 'text' %}
+                        {{ a.text_answer|default:"—" }}
+                        {% else %}
+                        {% for opt in a.selected_options.all %}
+                        <div>• {{ opt.text }}</div>
+                        {% empty %}—
+                        {% endfor %}
+                        {% endif %}
+                    </td>
+                    {% if show_correct %}
+                    <td>
+                        <ul class="qp-list">
+                            {% for opt in a.question.options.all %}
+                            {% if opt.is_correct %}
+                            <li>{{ opt.text }}</li>
+                            {% endif %}
+                            {% endfor %}
+                        </ul>
+                        {% if a.question.explanation %}
+                        <div class="qp-expl">💡 {{ a.question.explanation }}</div>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                    <td>{{ a.points_awarded }} / {{ a.question.points }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if is_student and not show_correct %}
+        <p class="qp-empty">Правильные ответы станут доступны, когда вы используете все попытки.</p>
+        {% endif %}
+
+        {% else %}
+        <p class="qp-empty">
+            {% if attempt.status == 'expired' %}Время вышло — ответы не засчитаны.
+            {% elif attempt.status == 'in_progress' %}Студент ещё проходит тест.
+            {% else %}Ответов нет.
+            {% endif %}
+        </p>
+        {% endif %}
+
+        <div class="qp-footer">
+            {% if is_owner %}
+            <a href="{% url 'onlinecourse:quiz_results' quiz_pk=quiz.pk %}" class="qp-btn qp-btn--ghost">← Все
+                результаты</a>
+            {% else %}
+            <a href="{% url 'onlinecourse:my_attempts' %}" class="qp-btn qp-btn--ghost">← Мои тесты</a>
+            {% endif %}
+            <a href="{% url 'onlinecourse:quiz_detail' lesson_pk=quiz.lesson.pk %}" class="qp-btn qp-btn--ghost">К
+                квизу</a>
+        </div>
+    </main>
+</div>
