@@ -1,4 +1,4 @@
-# onlinecourse/certificate_services.py — выдача сертификата и создание PDF в фоне
+
 import io
 import logging
 import threading
@@ -20,19 +20,13 @@ def display_name(user):
 
 
 def build_verify_url(base_url, certificate):
-    """Полная ссылка на публичную страницу проверки (она же попадает в QR-код на PDF)."""
     path = reverse('onlinecourse:certificate_verify', kwargs={'number': certificate.unique_number})
     return base_url.rstrip('/') + path
 
 
-# ------------------------------------------------------------------ выдача
 
 def issue_certificate(*, student, course, issued_by, base_url):
-    """
-    Создаёт запись и запускает создание PDF в фоне. Возвращает (certificate, created).
-    Повторная выдача того же курса тому же студенту ничего не создаёт.
-    Эту функцию можно вызвать и автоматически — например, когда студент завершил курс.
-    """
+
     certificate, created = Certificate.objects.get_or_create(
         student=student, course=course,
         defaults={
@@ -47,21 +41,15 @@ def issue_certificate(*, student, course, issued_by, base_url):
 
 
 def regenerate_certificate(certificate, base_url):
-    """Повторное создание PDF (после ошибки или если процесс завис)."""
     certificate.status = Certificate.Status.PENDING
     certificate.error = ''
     certificate.save(update_fields=['status', 'error'])
     schedule_generation(certificate.pk, base_url)
 
 
-# ------------------------------------------------------------------ фон
+
 
 def schedule_generation(certificate_pk, base_url):
-    """
-    Запускает создание PDF в отдельном потоке — пользователь не ждёт ответа.
-    on_commit: поток стартует только когда запись уже сохранена в базе.
-    Для боевого сервера лучше очередь задач (Celery, Django-Q), логика та же.
-    """
 
     def start():
         threading.Thread(target=_run, args=(certificate_pk, base_url), daemon=True).start()
@@ -73,7 +61,7 @@ def _run(certificate_pk, base_url):
     try:
         generate_certificate_pdf(certificate_pk, base_url)
     finally:
-        connection.close()  # поток открыл своё подключение к базе — закрываем его
+        connection.close()
 
 
 def generate_certificate_pdf(certificate_pk, base_url):
@@ -81,30 +69,26 @@ def generate_certificate_pdf(certificate_pk, base_url):
     try:
         data = render_pdf(certificate, build_verify_url(base_url, certificate))
 
-        if certificate.file:  # при повторной генерации убираем старый файл
+        if certificate.file:
             certificate.file.delete(save=False)
         certificate.file.save(f'certificate-{certificate.unique_number}.pdf', ContentFile(data), save=False)
 
         certificate.status = Certificate.Status.READY
         certificate.error = ''
         certificate.generated_at = timezone.now()
-    except Exception as exc:  # noqa: BLE001 — любая ошибка должна попасть в статус, а не потеряться в потоке
+    except Exception as exc:
         logger.exception('Не удалось создать PDF сертификата %s', certificate_pk)
         certificate.status = Certificate.Status.FAILED
         certificate.error = str(exc)[:500]
     certificate.save()
 
 
-# ------------------------------------------------------------------ PDF (ReportLab)
 
 _fonts_ready = False
 
 
 def _register_fonts():
-    """
-    Стандартные шрифты PDF не содержат кириллицы, поэтому нужен TTF-шрифт.
-    Ищем по порядку: папка fonts/ проекта, Windows (Arial), Linux (DejaVu).
-    """
+
     global _fonts_ready
     if _fonts_ready:
         return
@@ -131,7 +115,6 @@ def _register_fonts():
 
 
 def render_pdf(certificate, verify_url):
-    """Рисует сертификат (A4, альбомная) и возвращает байты PDF: ФИО, курс, дата, номер, QR-код."""
     from reportlab.graphics import renderPDF
     from reportlab.graphics.barcode.qr import QrCodeWidget
     from reportlab.graphics.shapes import Drawing
@@ -149,8 +132,6 @@ def render_pdf(certificate, verify_url):
     buffer = io.BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=(width, height))
     pdf.setTitle(f'Сертификат {certificate.unique_number}')
-
-    # --- фон и рамка ---
     pdf.setFillColorRGB(0.98, 0.98, 1.0)
     pdf.rect(0, 0, width, height, stroke=0, fill=1)
     pdf.setStrokeColorRGB(0.36, 0.31, 0.94)
@@ -158,8 +139,6 @@ def render_pdf(certificate, verify_url):
     pdf.rect(12 * mm, 12 * mm, width - 24 * mm, height - 24 * mm)
     pdf.setLineWidth(1.2)
     pdf.rect(17 * mm, 17 * mm, width - 34 * mm, height - 34 * mm)
-
-    # --- заголовок ---
     pdf.setFillColorRGB(0.17, 0.17, 0.27)
     pdf.setFont('CertFont-Bold', 44)
     pdf.drawCentredString(center, height - 52 * mm, 'СЕРТИФИКАТ')
@@ -167,9 +146,8 @@ def render_pdf(certificate, verify_url):
     pdf.setFont('CertFont', 14)
     pdf.drawCentredString(center, height - 66 * mm, 'Настоящим подтверждается, что')
 
-    # --- ФИО (шрифт уменьшается, если имя длинное) ---
     name = certificate.student_name
-    size = 36
+    size = 3
     while size > 14 and stringWidth(name, 'CertFont-Bold', size) > max_text_width:
         size -= 1
     pdf.setFillColorRGB(0.36, 0.31, 0.94)
@@ -179,8 +157,6 @@ def render_pdf(certificate, verify_url):
     pdf.setStrokeColorRGB(0.8, 0.8, 0.9)
     pdf.setLineWidth(1)
     pdf.line(center - half, height - 92 * mm, center + half, height - 92 * mm)
-
-    # --- курс ---
     pdf.setFillColorRGB(0.42, 0.45, 0.5)
     pdf.setFont('CertFont', 14)
     pdf.drawCentredString(center, height - 104 * mm, 'успешно завершил(а) онлайн-курс')
@@ -191,7 +167,6 @@ def render_pdf(certificate, verify_url):
         pdf.drawCentredString(center, y, line)
         y -= 10 * mm
 
-    # --- дата и номер (слева внизу) ---
     pdf.setFillColorRGB(0.17, 0.17, 0.27)
     pdf.setFont('CertFont', 12)
     pdf.drawString(27 * mm, 42 * mm, f'Дата выдачи: {certificate.issued_at:%d.%m.%Y}')
@@ -201,7 +176,6 @@ def render_pdf(certificate, verify_url):
     pdf.drawString(27 * mm, 27 * mm, 'Проверка подлинности:')
     pdf.drawString(27 * mm, 23 * mm, verify_url[:90])
 
-    # --- подпись (по центру внизу) ---
     signer = certificate.issued_by or (certificate.course.author if certificate.course else None)
     pdf.setStrokeColorRGB(0.5, 0.5, 0.6)
     pdf.line(center - 35 * mm, 38 * mm, center + 35 * mm, 38 * mm)
@@ -209,7 +183,6 @@ def render_pdf(certificate, verify_url):
     pdf.setFont('CertFont', 10)
     pdf.drawCentredString(center, 33 * mm, display_name(signer) if signer else 'Преподаватель')
 
-    # --- QR-код (справа внизу) ---
     qr = QrCodeWidget(verify_url)
     x1, y1, x2, y2 = qr.getBounds()
     box = 30 * mm

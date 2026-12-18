@@ -1,0 +1,101 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/quiz_pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/pay_pages.css' %}">
+
+<div class="qp">
+    <main class="qp-container" style="background-color: #fefeff">
+        <header class="lesson-list-title">
+            <img src="{% static 'images/result-logo.png' %}" width="24" height="22" alt="Уроки"
+                 style="margin-top: -15px">
+            <h2 style="color: #5a5959;font-size: 1.26em">{{ title }}</h2>
+        </header>
+        <hr style="background-color: #959090;color: #a6a1a1">
+        <div class="quiz-results-stats">
+            <div class="qp-stat"><b>{{ stats.total }}</b><span>платежей</span></div>
+            <div class="qp-stat"><b>{{ stats.paid }}</b><span>оплачено</span></div>
+            <div class="qp-stat"><b>{{ stats.pending }}</b><span>ожидают</span></div>
+            <div class="qp-stat"><b>{{ stats.revenue|default:0|floatformat:"-2" }}</b><span>сумма оплат</span></div>
+        </div>
+
+        <form method="get" class="pay-filters">
+            <select name="course">
+                <option value="">Все курсы</option>
+                {% for c in courses %}
+                <option value="{{ c.pk }}"
+                        {% if selected.course == c.pk|stringformat:"s" %}
+                selected{% endif %}>
+                {{ c.course_name }}
+                </option>
+                {% endfor %}
+            </select>
+            <select name="status">
+                <option value="">Все статусы</option>
+                {% for value, label in status_choices %}
+                <option value="{{ value }}" {% if selected.status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <select name="provider">
+                <option value="">Все провайдеры</option>
+                {% for value, label in provider_choices %}
+                <option value="{{ value }}" {% if selected.provider == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <input type="search" name="q" value="{{ selected.q }}" placeholder="Студент, курс или внешний ID…">
+            <button type="submit" class="qp-btn qp-btn--small">Найти</button>
+            <a href="{% url 'onlinecourse:payment_list' %}" class="qp-btn qp-btn--ghost qp-btn--small">Сбросить</a>
+        </form>
+
+        {% if page_obj %}
+        <div class="qp-table-wrap">
+            <table class="qp-table">
+                <thead>
+                <tr>
+                    <th>№</th>
+                    <th>Дата</th>
+                    <th>Студент</th>
+                    <th>Курс</th>
+                    <th>Сумма</th>
+                    <th>Провайдер</th>
+                    <th>Статус</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for p in page_obj %}
+                <tr style="color: #5c5a5a">
+                    <td>{{ p.pk }}</td>
+                    <td>{{ p.created_at|date:"d.m.Y H:i" }}</td>
+                    <td>
+                        <strong>{{ p.order.student.get_full_name|default:p.order.student.username }}</strong><br>
+                        <small>{{ p.order.student.username }}</small>
+                    </td>
+                    <td>{{ p.order.course_title }}</td>
+                    <td>{{ p.amount|floatformat:"-2" }} {{ p.order.currency }}</td>
+                    <td>{{ p.get_provider_display }}</td>
+                    <td><span class="pay-badge pay-st-{{ p.status }}">{{ p.get_status_display }}</span></td>
+                    <td><a href="{% url 'onlinecourse:payment_detail' payment_pk=p.pk %}" class="qp-btn qp-btn--small">Открыть</a>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <div class="pay-pager">
+            {% if page_obj.has_previous %}
+            <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}"
+               class="qp-btn qp-btn--ghost qp-btn--small">← Назад</a>
+            {% endif %}
+            <span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}
+            <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}"
+               class="qp-btn qp-btn--ghost qp-btn--small">Вперёд →</a>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% else %}
+        <p class="qp-empty">Платежей пока нет.</p>
+        {% endif %}
+    </main>
+</div>

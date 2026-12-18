@@ -8,22 +8,23 @@ FINISHED = (QuizAttempt.Status.COMPLETED, QuizAttempt.Status.EXPIRED)
 
 
 class AttemptNotAllowed(Exception):
+    ""
 
-    def check_options(question_type, items):
 
-        items = [(t, c) for t, c in items if t and str(t).strip()]
-        correct = sum(1 for _, c in items if c)
+def check_options(question_type, items):
+    items = [(t, c) for t, c in items if t and str(t).strip()]
+    correct = sum(1 for _, c in items if c)
 
-        if question_type == Question.Type.TEXT:
-            return None if items else 'Укажите хотя бы один правильный ответ.'
+    if question_type == Question.Type.TEXT:
+        return None if items else 'Укажите хотя бы один правильный ответ.'
 
-        if len(items) < 2:
-            return 'Нужно минимум два варианта ответа.'
-        if question_type == Question.Type.SINGLE and correct != 1:
-            return 'Для типа «Один правильный» отметьте ровно один правильный вариант.'
-        if question_type == Question.Type.MULTIPLE and correct < 1:
-            return 'Отметьте хотя бы один правильный вариант.'
-        return None
+    if len(items) < 2:
+        return 'Нужно минимум два варианта ответа.'
+    if question_type == Question.Type.SINGLE and correct != 1:
+        return 'Для типа «Один правильный» отметьте ровно один правильный вариант.'
+    if question_type == Question.Type.MULTIPLE and correct < 1:
+        return 'Отметьте хотя бы один правильный вариант.'
+    return None
 
 
 def validate_options(question_type, rows):
@@ -116,7 +117,7 @@ def start_attempt(quiz, student):
         ).first()
         if active:
             if not active.is_overdue:
-                return active
+                return active  # продолжаем незавершённую попытку
             finish_attempt(active, expire=True)
 
         if not quiz.questions.exists():

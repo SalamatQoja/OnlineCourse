@@ -32,8 +32,7 @@
                 <option value="">Все курсы</option>
                 {% for c in courses %}
                 <option value="{{ c.pk }}"
-                        {% if selected.course== c.pk|stringformat:
-                "s" %}selected{% endif %}>
+                        {% if selected.course == c.pk|stringformat:"s" %}selected{% endif %}>
                 {{ c.course_name }}
                 </option>
                 {% endfor %}
@@ -42,7 +41,7 @@
             <select name="status">
                 <option value="">Все статусы</option>
                 {% for value, label in status_choices %}
-                <option value="{{ value }}" {% if selected.status== value %}selected{% endif %}>{{ label }}</option>
+                <option value="{{ value }}" {% if selected.status == value %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
             </select>
 

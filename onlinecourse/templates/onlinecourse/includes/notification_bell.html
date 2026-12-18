@@ -1,0 +1,10 @@
+{% load static %}
+{% if user.is_authenticated %}
+<link rel="stylesheet" href="{% static 'css/notification_pages.css' %}">
+<a href="{% url 'onlinecourse:notification_list' %}" class="nt-bell" id="nt-bell" title="Уведомления"
+   data-url="{% url 'onlinecourse:notification_unread_count' %}" style="color: #5c5a5a">
+    <span class="nt-bell__icon" style="color: #5c5a5a">🔔</span>
+    <span class="nt-badge" id="nt-badge" {% if not unread_notifications %}hidden{% endif %}>{% if unread_notifications > 99 %}99+{% else %}{{ unread_notifications }}{% endif %}</span>
+    Уведомления</a>
+<script src="{% static 'javascript/notification_bell.js' %}" defer></script>
+{% endif %}

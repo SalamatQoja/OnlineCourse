@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block subject %}{{ title }}{% endblock %}</title>
+</head>
+<body style="margin:0;padding:0;background:#f3f4f8;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f8;">
+    <tr>
+        <td align="center" style="padding:24px 12px;">
+            <table role="presentation" width="560" cellpadding="0" cellspacing="0"
+                   style="width:100%;max-width:560px;background:#ffffff;border-radius:12px;">
+                <tr>
+                    <td style="padding:20px 28px;background:#4f46e5;color:#ffffff;font-size:18px;font-weight:bold;border-radius:12px 12px 0 0;">
+                        {{ site_name }}
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding:28px;font-size:15px;line-height:1.55;">
+                        {% block content %}{% endblock %}
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding:16px 28px;font-size:12px;color:#6b7280;border-top:1px solid #eeeeee;">
+                        {% block footer %}Вы получили это письмо, потому что у вас есть аккаунт на {{ site_name }}.{%
+                        endblock %}
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

@@ -45,8 +45,11 @@
                             Отзывы</a>
                     </div>
                     <a href="{% url 'onlinecourse:my_certificates' %}"
-                       class="sl-link {% if nav_active == 'certificates' %}is-active{% endif %}" class="teacher-page-a">🎓Мой сертификаты
+                       class="sl-link {% if nav_active == 'certificates' %}is-active{% endif %}" class="teacher-page-a">🎓Мой
+                        сертификаты
                     </a>
+                    <a href="{% url 'onlinecourse:my_payments' %}" class="teacher-page-a">Мой оплаты</a>
+                    {% include "onlinecourse/includes/notification_bell.html" %}
                 </div>
 
                 <aside class="users-autenticate">

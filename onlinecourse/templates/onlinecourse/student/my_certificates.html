@@ -24,7 +24,7 @@
                 </thead>
                 <tbody>
                 {% for c in certificates %}
-                <tr>
+                <tr style="color: #5c5a5a">
                     <td>{{ c.course_title }}</td>
                     <td><span class="cert-number">{{ c.unique_number }}</span></td>
                     <td>{{ c.issued_at|date:"d.m.Y" }}</td>

@@ -1,0 +1,104 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/quiz_pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/notification_pages.css' %}">
+
+{# Каждый тег {% ... %} должен лежать на ОДНОЙ строке #}
+<div class="qp" style="background-color: #fdfdff">
+    <main class="qp-container">
+        <div class="nt-head">
+            <header class="lesson-list-title">
+                <img src="{% static 'images/notification-logo.png' %}" width="24" height="22" alt="Уроки"
+                     style="margin-top: -10px">
+                <h2 style="color: #5a5959;font-size: 1.26em">{{ title }}</h2>
+            </header>
+            <div class="qp-actions">
+                {% if role != 'student' %}
+                <a href="{% url 'onlinecourse:notification_send' %}" class="qp-btn qp-btn--small">Отправить
+                    уведомление</a>
+                <a href="{% url 'onlinecourse:notification_sent' %}"
+                   class="qp-btn qp-btn--ghost qp-btn--small">Отправленные</a>
+                {% endif %}
+                {% if unread_total %}
+                <form method="post" action="{% url 'onlinecourse:notification_mark_all_read' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'onlinecourse:notification_list' %}">
+                    <button type="submit" class="qp-btn qp-btn--ghost qp-btn--small">Прочитать все</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="nt-tabs">
+            <a href="?filter=all{% if kind %}&kind={{ kind }}{% endif %}"
+               class="{% if flt != 'unread' %}is-active{% endif %}">Все</a>
+            <a href="?filter=unread{% if kind %}&kind={{ kind }}{% endif %}"
+               class="{% if flt == 'unread' %}is-active{% endif %}">Непрочитанные ({{ unread_total }})</a>
+        </div>
+
+        <form method="get" class="nt-filters">
+            <input type="hidden" name="filter" value="{{ flt }}">
+            <select name="kind" onchange="this.form.submit()">
+                <option value="">Все типы</option>
+                {% for value, label in kind_choices %}
+                <option value="{{ value }}" {% if kind == value %}selected
+                        {% endif %}>{{ label }}
+                </option>
+                {% endfor %}
+            </select>
+        </form>
+
+        {% if page_obj %}
+        <ul class="nt-list">
+            {% for n in page_obj %}
+            <li class="nt-item {% if not n.is_read %}is-unread{% endif %}">
+                <div class="nt-item__icon">{{ n.icon }}</div>
+                <div class="nt-item__body">
+                    <a href="{% url 'onlinecourse:notification_open' notification_pk=n.pk %}" class="nt-item__title" style="color: green">
+                        {{ n.title }}
+                    </a>
+                    <p class="nt-item__text">{{ n.text|truncatechars:260|linebreaksbr }}</p>
+                    <small>{{ n.get_kind_display }} ·
+                        {{ n.created_at|timesince }}
+                        назад{% if n.sender %} ·
+                        от <span style="color: #1c1cbd"> {{ n.sender.get_full_name|default:n.sender.username }}</span>
+                        {% endif %}</small>
+                </div>
+                <div class="nt-item__actions">
+                    {% if not n.is_read %}
+                    <form method="post" action="{% url 'onlinecourse:notification_mark_read' notification_pk=n.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="qp-btn qp-btn--ghost qp-btn--small" style="padding: 5px 12px;border:  1px solid green;border-radius: 15px;background-color: green;color: white">Прочитано</button>
+                    </form>
+                    {% endif %}
+                    <form method="post" action="{% url 'onlinecourse:notification_delete' notification_pk=n.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="teacher-courses-remove-btn" title="Удалить">🗑</button>
+                    </form>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+
+        {% if page_obj.has_other_pages %}
+        <div class="nt-pager">
+            {% if page_obj.has_previous %}
+            <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}"
+               class="qp-btn qp-btn--ghost qp-btn--small">← Назад</a>
+            {% endif %}
+            <span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}
+            <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}"
+               class="qp-btn qp-btn--ghost qp-btn--small">Вперёд →</a>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="course-detail-module-card-noresult">
+            <img src="/static/images/not report2.jpg" width="40px" height="38px">
+            <p class="qp-empty">Уведомлений нет.</p>
+        </div>
+        {% endif %}
+    </main>
+</div>

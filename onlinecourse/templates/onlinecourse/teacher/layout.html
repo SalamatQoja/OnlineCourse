@@ -47,8 +47,15 @@
                     <a href="{% url 'onlinecourse:certificate_list' %}"
                        class="tl-link {% if nav_active == 'certificates' %}is-active{% endif %}">
                         <span class="tl-ico">🎓</span>Сертификаты</a>
-                </div>
+                    <a href="{% url 'onlinecourse:payment_list' %}"
+                       class="teacher-page-a">
+                        <span class="tl-ico"></span>Оплаты </a>
 
+                    <a href="{% url 'onlinecourse:promo_list' %}"
+                       class="teacher-page-a">
+                        <span class="tl-ico"></span>Списка промокодов</a>
+                    {% include "onlinecourse/includes/notification_bell.html" %}
+                </div>
                 <aside class="users-autenticate">
                     {% if user.is_authenticated %}
                     <a href="{% url 'users:profile'%}" class="users-information">{{ user.username }}</a>

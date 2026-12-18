@@ -1,0 +1,45 @@
+{% load static %}
+<div class="qp">
+    <div class="qp-card pay-result" id="pay-status" data-status="{{ order.status }}"
+         data-url="{% url 'onlinecourse:payment_status' order_pk=order.pk %}">
+        {% if result == 'success' and order.status == 'paid' %}
+        <div class="pay-result__icon">
+            <img src="{% static 'images/active-status.png' %}" alt="{{ user.username }}" class="user-avatar" width="50" height="50">
+        </div>
+        <h1 style="color: green">Оплата прошла успешно</h1>
+        <p>Курс «{{ order.course_title }}» оплачен: {{ order.amount|floatformat:"-2" }} {{ order.currency }}.</p>
+        {% if enrollment %}
+        <p>Вы записаны на курс.</p>
+        {% endif %}
+        <div class="qp-actions" style="justify-content:center">
+            {% if payment %}
+            <a href="{% url 'onlinecourse:payment_detail' payment_pk=payment.pk %}" class="qp-btn">Данные платежа</a>
+            {% endif %}
+            <a href="{% url 'onlinecourse:my_payments' %}" class="qp-btn qp-btn--ghost">Мои оплаты</a>
+        </div>
+
+        {% elif result == 'success' and order.status == 'pending' %}
+        <div class="pay-result__icon">⏳</div>
+        <h1>Подтверждаем оплату…</h1>
+        <p>Банк ещё не подтвердил платёж. Страница обновится сама, это занимает несколько секунд.</p>
+
+        {% elif order.status == 'failed' or order.status == 'cancelled' or result == 'cancel' %}
+        <div class="pay-result__icon">⚠️</div>
+        <h1>Оплата не завершена</h1>
+        <p>Деньги не списаны. Заказ №{{ order.pk }}: {{ order.get_status_display }}.</p>
+        <div class="qp-actions" style="justify-content:center">
+            {% if order.course %}
+            <a href="{% url 'onlinecourse:order_create' course_slug=order.course.slug %}" class="qp-btn">Попробовать
+                снова</a>
+            {% endif %}
+            <a href="{% url 'onlinecourse:my_payments' %}" class="qp-btn qp-btn--ghost">Мои оплаты</a>
+        </div>
+
+        {% else %}
+        <h1>Заказ №{{ order.pk }}</h1>
+        <p>Статус: <span class="pay-badge pay-st-{{ order.status }}">{{ order.get_status_display }}</span></p>
+        <a href="{% url 'onlinecourse:my_payments' %}" class="qp-btn qp-btn--ghost">Мои оплаты</a>
+        {% endif %}
+    </div>
+</div>
+<script src="{% static 'javascript/payment_status.js' %}"></script>

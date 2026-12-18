@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
 
-from onlinecourse.models import Category, Course
+from onlinecourse.models import Category, Course, Notification
 
 
 def get_role(user):
@@ -29,6 +29,7 @@ NAV_PREFIXES = (
     ('progress', ('my_progress',)),
     ('reviews', ('review_', 'my_reviews')),
     ('certificates', ('certificate_', 'my_certificates')),
+    ('payments', ('payment_', 'order_', 'my_payments')),
 )
 
 
@@ -68,6 +69,13 @@ def sidebar_context(request):
             .order_by('course_name')
         ),
     }
+
+
+def notifications_context(request):
+    user = getattr(request, 'user', None)
+    if user is None or not user.is_authenticated:
+        return {}
+    return {'unread_notifications': Notification.objects.filter(user=user, is_read=False).count()}
 
 # from django.contrib.auth import get_user_model
 # from django.db.models import Count, Q

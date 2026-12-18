@@ -1,9 +1,19 @@
+import re
+
 from django import forms
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.forms.models import inlineformset_factory
+from django.utils import timezone
 
+from .context_processors import get_role
 from .models import Course, Category, Module, Lesson, LessonContent, Quiz, Question, AnswerOption, Submission, \
-    Assignment, Review, Certificate
+    Assignment, Review, Certificate, PromoCode, Notification, Enrollment
+from .notification_services import MAX_RECIPIENTS
+from .payment_providers import provider_choices
+from .payment_services import get_pending_order
+from .promo_services import normalize_code, too_many_attempts, find_promo, check_promo, PromoError, \
+    register_failed_attempt
 
 
 class CategoryForm(forms.ModelForm):
@@ -324,3 +334,156 @@ class CertificateForm(forms.Form):
         field = self.fields['student']
         field.queryset = students
         field.label_from_instance = lambda user: f"{user.get_full_name() or user.username} ({user.username})"
+
+
+class OrderCreateForm(forms.Form):
+    provider = forms.ChoiceField(label='Способ оплаты', widget=forms.RadioSelect, choices=())
+    promo_code = forms.CharField(
+        label='Промокод', required=False, max_length=50,
+        widget=forms.TextInput(attrs={'placeholder': 'Например, SALE2026', 'autocomplete': 'off',
+                                      'style': 'text-transform:uppercase'}),
+    )
+
+    def __init__(self, *args, user=None, course=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user, self.course = user, course
+        choices = provider_choices()
+        self.fields['provider'].choices = choices
+        if choices:
+            self.initial.setdefault('provider', choices[0][0])
+
+    def clean_promo_code(self):
+        raw = normalize_code(self.cleaned_data.get('promo_code'))
+        if not raw:
+            return None
+        if too_many_attempts(self.user):
+            raise forms.ValidationError('Слишком много неверных попыток. Попробуйте через несколько минут.')
+        promo = find_promo(raw)
+        try:
+            if promo is None:
+                raise PromoError('Промокод не найден.')
+            check_promo(promo, self.user, self.course,
+                        ignore_order=get_pending_order(self.user, self.course))
+        except PromoError as exc:
+            register_failed_attempt(self.user)
+            raise forms.ValidationError(str(exc))
+        return promo
+
+    # def __init__(self, *args, **kwargs):
+    #     super().__init__(*args, **kwargs)
+    #     choices = provider_choices()
+    #     self.fields['provider'].choices = choices
+    #     if choices:
+    #         self.initial.setdefault('provider', choices[0][0])
+
+
+DT_FORMATS = ['%Y-%m-%dT%H:%M', '%Y-%m-%d %H:%M', '%Y-%m-%dT%H:%M:%S']
+
+
+class PromoCodeForm(forms.ModelForm):
+    class Meta:
+        model = PromoCode
+        fields = ('code', 'discount_type', 'discount_value', 'limit', 'valid_to', 'is_active', 'course')
+        widgets = {  # ← без запятой в конце: с ней это кортеж, а не словарь
+            'code': forms.TextInput(attrs={'class': 'form-control', 'style': 'text-transform:uppercase'}),
+            'discount_type': forms.RadioSelect(),
+            'discount_value': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0'}),
+            'limit': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
+            'valid_to': forms.DateTimeInput(attrs={'class': 'form-control', 'type': 'datetime-local'},
+                                            format='%Y-%m-%dT%H:%M'),
+            'is_active': forms.CheckboxInput(),
+            'course': forms.Select(attrs={'class': 'form-control'}),
+        }
+        labels = {
+            'code': 'Код', 'discount_type': 'Тип скидки', 'discount_value': 'Размер скидки',
+            'limit': 'Лимит использований (0 = без лимита)', 'valid_to': 'Действует до',
+            'is_active': 'Активен', 'course': 'Курс',
+        }
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        is_admin = get_role(user) == 'admin'
+        self.fields['course'].queryset = (Course.objects.all() if is_admin
+                                          else Course.objects.filter(author=user))
+        self.fields['course'].required = not is_admin
+        self.fields['course'].empty_label = 'Все курсы' if is_admin else '— выберите курс —'
+        self.fields['valid_to'].input_formats = DT_FORMATS
+
+    def clean_code(self):
+        code = (self.cleaned_data.get('code') or '').strip().upper()
+        if not re.fullmatch(r'[A-Z0-9_-]{3,32}', code):
+            raise forms.ValidationError('3–32 символа: латинские буквы, цифры, «-» и «_».')
+        if PromoCode.objects.filter(code__iexact=code).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError('Такой код уже существует.')
+        return code
+
+    def clean_valid_to(self):
+        value = self.cleaned_data['valid_to']
+        if not self.instance.pk and value <= timezone.now():
+            raise forms.ValidationError('Дата окончания должна быть в будущем.')
+        return value
+
+    def clean(self):
+        cleaned = super().clean()
+        kind, value = cleaned.get('discount_type'), cleaned.get('discount_value')
+        if value is not None:
+            if value <= 0:
+                self.add_error('discount_value', 'Размер скидки должен быть больше 0.')
+            elif kind == PromoCode.DiscountType.PERCENT and value > 100:
+                self.add_error('discount_value', 'Процент не может быть больше 100.')
+        return cleaned
+
+
+class NoticeForm(forms.Form):
+
+    AUDIENCE_ONE, AUDIENCE_COURSE, AUDIENCE_ALL = 'one', 'course', 'all'
+
+    audience = forms.ChoiceField(label='Кому', widget=forms.RadioSelect, choices=())
+    student = forms.ModelChoiceField(label='Студент', queryset=None, required=False)
+    course = forms.ModelChoiceField(label='Курс', queryset=None, required=False)
+    title = forms.CharField(label='Заголовок', max_length=200)
+    text = forms.CharField(label='Текст', max_length=2000, widget=forms.Textarea(attrs={'rows': 6}))
+    send_email = forms.BooleanField(label='Продублировать письмом', required=False, initial=True)
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        User = get_user_model()
+        self.is_admin = get_role(user) == 'admin'
+        students = User.objects.filter(role=User.Roles.STUDENT, is_active=True)
+        if self.is_admin:
+            courses = Course.objects.all()
+            choices = [(self.AUDIENCE_ONE, 'Одному студенту'), (self.AUDIENCE_COURSE, 'Всем студентам курса'),
+                       (self.AUDIENCE_ALL, 'Всем студентам платформы')]
+        else:  # учитель — только своим студентам и своим курсам
+            courses = Course.objects.filter(author=user)
+            students = students.filter(enrollments__course__author=user).distinct()
+            choices = [(self.AUDIENCE_ONE, 'Одному студенту'), (self.AUDIENCE_COURSE, 'Всем студентам курса')]
+        self.fields['audience'].choices = choices
+        self.fields['audience'].initial = self.AUDIENCE_ONE
+        self.fields['student'].queryset = students.order_by('last_name', 'username')
+        self.fields['course'].queryset = courses.order_by('course_name')
+        self._students = students
+
+    def clean(self):
+        cleaned = super().clean()
+        audience = cleaned.get('audience')
+        if audience == self.AUDIENCE_ONE and not cleaned.get('student') and 'student' not in self.errors:
+            self.add_error('student', 'Выберите студента.')
+        if audience == self.AUDIENCE_COURSE and not cleaned.get('course') and 'course' not in self.errors:
+            self.add_error('course', 'Выберите курс.')
+        if audience and not self.errors and self.recipients().count() == 0:
+            raise forms.ValidationError('Нет получателей: на выбранном курсе нет студентов.')
+        if audience and not self.errors and self.recipients().count() > MAX_RECIPIENTS:
+            raise forms.ValidationError(f'Слишком много получателей (максимум {MAX_RECIPIENTS}).')
+        return cleaned
+
+    def recipients(self):
+        audience = self.cleaned_data.get('audience')
+        if audience == self.AUDIENCE_ONE:
+            return self._students.filter(pk=self.cleaned_data['student'].pk)
+        if audience == self.AUDIENCE_COURSE:
+            return self._students.filter(
+                enrollments__course=self.cleaned_data['course'],
+                enrollments__status__in=[Enrollment.Status.ACTIVE, Enrollment.Status.COMPLETED],
+            ).distinct()
+        return self._students if self.is_admin else self._students.none()

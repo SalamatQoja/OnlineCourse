@@ -1,0 +1,21 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/quiz_pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/pay_pages.css' %}">
+
+<div class="qp">
+    <main class="qp-container">
+        <p class="pay-note">Тестовая страница оплаты. Деньги не списываются. Работает только при DEBUG.</p>
+        <div class="qp-card">
+            <h2 style="color: #aa0000">{{ order.course_title }}</h2>
+            <p class="pay-price">{{ order.amount|floatformat:"-2" }} {{ order.currency }}</p>
+            <form method="post">
+                {% csrf_token %}
+                <div class="qp-footer">
+                    <button type="submit" name="action" value="pay" class="qp-btn">Оплатить</button>
+                    <button type="submit" name="action" value="fail" class="qp-btn qp-btn--ghost">Имитировать отказ
+                    </button>
+                </div>
+            </form>
+        </div>
+    </main>
+</div>

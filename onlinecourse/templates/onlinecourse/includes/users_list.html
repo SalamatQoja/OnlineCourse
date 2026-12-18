@@ -18,7 +18,7 @@
                                                                                            class="userlist-search-input">
             </div>
         </div>
-        <table cellpadding="10" class="users-table">
+        <table cellpadding="10" class="data-table">
             <thead>
             <tr>
                 <th></th>
@@ -76,7 +76,7 @@
                         {% csrf_token %}
                         <select name="role" class="userlist-change-role">
                             {% for value, label in roles %}
-                            <option value="{{ value }}" {% if u.role== value %}selected{% endif %}
+                            <option value="{{ value }}" {% if u.role == value %}selected{% endif %}
                                     style="font-size: 1em">
                                 {{ label }}
                             </option>
@@ -107,5 +107,6 @@
             <a href="?page={{ page_object.next_page_number }}">Вперёд</a>
             {% endif %}
         </div>
+        {% endif %}
     </div>
 </div>

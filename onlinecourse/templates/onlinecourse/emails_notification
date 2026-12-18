@@ -1,0 +1,11 @@
+{% autoescape off %}{{ site_name }}
+
+{{ title }}
+
+{{ text }}
+{% if action_url %}
+{{ action_label }}: {{ action_url }}
+{% endif %}
+--
+Вы получили это письмо, потому что у вас есть аккаунт на {{ site_name }}.
+{% endautoescape %}

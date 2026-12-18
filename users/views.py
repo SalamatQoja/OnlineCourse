@@ -13,6 +13,7 @@ from django.urls import reverse_lazy
 from django.views.generic import CreateView, UpdateView
 
 from onlinecourse.models import Category, Course
+from onlinecourse.views import render_by_role
 from .decorators import role_required
 from .mixins import RoleTemplateMixin
 from .models import EmailVerification, User
@@ -161,7 +162,7 @@ def user_list(request):
     paginator = Paginator(users, 10)
     page_number = request.GET.get('page')
     page_object = paginator.get_page(page_number)
-    return render(request, 'users/users_list.html', {
+    return render_by_role(request, 'users_list', {
         'page_object': page_object,
         'roles': User.Roles.choices,
     })

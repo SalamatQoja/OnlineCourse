@@ -1,0 +1,69 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/quiz_pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/pay_pages.css' %}">
+
+<div class="qp">
+    <main class="qp-container">
+        <header class="lesson-list-title">
+            <img src="{% static 'images/otziv-logo.png' %}" width="24" height="22" alt="Уроки">
+            <h2 style="color: #5a5959;font-size: 1.26em">{{ title }}</h2>
+        </header>
+
+
+        {% if page_obj %}
+        <div class="qp-table-wrap">
+            <table class="qp-table">
+                <thead>
+                <tr style="color: #5c5a5a">
+                    <th>Заказ</th>
+                    <th>Курс</th>
+                    <th>Сумма</th>
+                    <th>Дата</th>
+                    <th>Статус</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for o in page_obj %}
+                {% with p=o.payments.all|first %}
+                <tr style="color: #5c5a5a">
+                    <td>№{{ o.pk }}</td>
+                    <td>{{ o.course_title }}</td>
+                    <td>{{ o.amount|floatformat:"-2" }} {{ o.currency }}</td>
+                    <td>{{ o.created_at|date:"d.m.Y H:i" }}</td>
+                    <td><span class="pay-badge pay-st-{{ o.status }}">{{ o.get_status_display }}</span></td>
+                    <td>
+                        <div class="qp-actions">
+                            {% if p %}
+                            <a href="{% url 'onlinecourse:payment_detail' payment_pk=p.pk %}"
+                               class="qp-btn qp-btn--small">Открыть</a>
+                            {% endif %}
+                            {% if o.status == 'pending' and not o.is_expired and o.course %}
+                            <a href="{% url 'onlinecourse:order_create' course_slug=o.course.slug %}"
+                               class="qp-btn qp-btn--ghost qp-btn--small">Оплатить</a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endwith %}
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <div class="pay-pager">
+            {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}" class="qp-btn qp-btn--ghost qp-btn--small">← Назад</a>
+            {% endif %}
+            <span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}" class="qp-btn qp-btn--ghost qp-btn--small">Вперёд →</a>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% else %}
+        <p class="qp-empty">Покупок пока нет.</p>
+        {% endif %}
+    </main>
+</div>

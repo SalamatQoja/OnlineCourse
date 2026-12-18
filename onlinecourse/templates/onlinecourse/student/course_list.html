@@ -73,18 +73,24 @@
                             </a>
                             {% endif %}
 
-                            {% if request.user.role == 'student' and course.id not in enrolled_ids %}
+                            {% if request.user.role == 'student' %}
+                            {% if course.id not in enrolled_ids %}
+                            {% if course.price > 0 %}
+                            <a href="{% url 'onlinecourse:order_create' course_slug=course.slug %}"
+                               class="student-purchase-btn">
+                                💳 Купить
+                            </a>
+                            {% else %}
+                            {# Бесплатный #}
                             <a href="{% url 'onlinecourse:enrollment_create' course.slug %}"
                                class="student-enrollment-btn">
                                 Записаться
                             </a>
                             {% endif %}
-
-                            {% if request.user.role == 'student' and course.id in enrolled_ids %}
-                            <span class="already-enrolled" style="color:green;"><img src="/static/images/active-status.png" width="18" height="18">
-                                Вы записаны</span>
+                            {% else %}
+                            <span class="already-enrolled" style="color:green;">✅ Вы записаны</span>
                             {% endif %}
-
+                            {% endif %}
                             {% if request.user == course.author %}
                             <div class="teacher-courses-list-actions-item">
                                 <a href="{% url 'onlinecourse:course_update' course.slug %}"

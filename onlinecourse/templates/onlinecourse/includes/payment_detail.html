@@ -1,0 +1,66 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/quiz_pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/pay_pages.css' %}">
+
+<div class="qp">
+    <main class="qp-container">
+        <nav class="qp-crumbs">
+            {% if role == 'student' %}
+            <a href="{% url 'onlinecourse:my_payments' %}">Мои оплаты</a>
+            {% else %}
+            <a href="{% url 'onlinecourse:payment_list' %}">Оплаты</a>
+            {% endif %}
+            › <strong>Платёж №{{ payment.pk }}</strong>
+        </nav>
+
+        <header class="lesson-list-title">
+            <img src="{% static 'images/course-logo2.png' %}" width="24" height="22" alt="Уроки" style="margin-top: -10px">
+            <h2 style="color: #5a5959;font-size: 1.26em">{{ order.course_title }}</h2>
+        </header>
+
+        {% if role == 'student' and payment.status == 'paid' %}
+        <p class="qp-card">
+            <img src="{% static 'images/active-status.png' %}" width="24" height="22" alt="Уроки">
+            Оплата прошла{% if payment.paid_at %} {{ payment.paid_at|date:"d.m.Y H:i" }}{% endif %}.
+            {% if enrollment %}Вы записаны на курс.{% endif %}</p>
+        {% elif role == 'student' and payment.status == 'pending' %}
+        <p class="pay-note">Платёж ещё не подтверждён провайдером.</p>
+        {% endif %}
+
+        <div class="qp-card">
+            <dl class="pay-dl">
+                <dt>Статус</dt>
+                <dd><span class="pay-badge pay-st-{{ payment.status }}">{{ payment.get_status_display }}</span></dd>
+                {% if order.discount_amount %}
+                <dt>Цена до скидки</dt>
+                <dd>{{ order.price_before_discount|floatformat:"-2" }} {{ order.currency }}</dd>
+                <dt>Промокод</dt>
+                <dd>{{ order.promo_code_text }} (−{{ order.discount_amount|floatformat:"-2" }} {{ order.currency }})
+                </dd>
+                {% endif %}
+                <dt>Сумма</dt>
+                <dd>{{ payment.amount|floatformat:"-2" }} {{ order.currency }}</dd>
+                <dt>Провайдер</dt>
+                <dd>{{ payment.get_provider_display }}</dd>
+                <dt>Внешний ID</dt>
+                <dd>{{ payment.external_id|default:"—" }}</dd>
+                <dt>Заказ</dt>
+                <dd>№{{ order.pk }} ({{ order.get_status_display }})</dd>
+                <dt>Создан</dt>
+                <dd>{{ payment.created_at|date:"d.m.Y H:i" }}</dd>
+                <dt>Оплачен</dt>
+                <dd>{{ payment.paid_at|date:"d.m.Y H:i"|default:"—" }}</dd>
+                {% if role != 'student' %}
+                <dt>Студент</dt>
+                <dd>{{ order.student.get_full_name|default:order.student.username }} ({{ order.student.username }})</dd>
+                <dt>Запись на курс</dt>
+                <dd>{% if enrollment %}{{ enrollment.get_status_display }}{% else %}нет{% endif %}</dd>
+                {% if payment.note %}
+                <dt>Примечание</dt>
+                <dd>{{ payment.note }}</dd>
+                {% endif %}
+                {% endif %}
+            </dl>
+        </div>
+    </main>
+</div>

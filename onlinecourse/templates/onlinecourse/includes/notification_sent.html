@@ -1,0 +1,86 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/quiz_pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/notification_pages.css' %}">
+
+<div class="qp">
+    <main class="qp-container">
+        <nav class="qp-crumbs"><a href="{% url 'onlinecourse:notification_list' %}">
+            Уведомления</a> › <strong>{{ title }}</strong></nav>
+        <div class="nt-head">
+            <header class="lesson-list-title">
+                <img src="{% static 'images/result-logo.png' %}" width="24" height="22" alt="Уроки"
+                     style="margin-top: -15px">
+                <h2 style="color: #5a5959;font-size: 1.26em">{{ title }}</h2>
+            </header>
+            <a href="{% url 'onlinecourse:notification_send' %}" class="qp-btn qp-btn--small">Отправить уведомление</a>
+        </div>
+
+        <form method="get" class="nt-filters">
+            <select name="email" onchange="this.form.submit()">
+                <option value="">Все статусы письма</option>
+                {% for value, label in email_choices %}
+                <option value="{{ value }}" {% if email_status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </form>
+
+        {% if page_obj %}
+        <div class="qp-table-wrap">
+            <table class="qp-table">
+                <thead>
+                <tr>
+                    <th>Дата</th>
+                    <th></th>
+                    <th>Кому</th>
+                    <th>Заголовок</th>
+                    <th>На сайте</th>
+                    <th>Письмо</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for n in page_obj %}
+                <tr style="color: #5c5a5a">
+                    <td>{{ n.created_at|date:"d.m.Y H:i" }}</td>
+                    <td>
+                        {% if student.photo %}
+                        <img src="{{ student.photo.url }}" alt="{{ attempt.username }}" class="users-avatar">
+                        {% else %}
+                        <img src="{% static 'images/person1.png' %}" alt="{{ u.username }}" class="user-avatar">
+                        {% endif %}
+                    </td>
+                    <td>{{ n.user.get_full_name|default:n.user.username }}</td>
+                    <td><strong>{{ n.title }}</strong><br><small>{{ n.text|truncatechars:80 }}</small></td>
+                    <td>{% if n.is_read %}
+                        прочитано
+                        {% else %}не прочитано
+                        {% endif %}
+                    </td>
+                    <td><span class="nt-badge-st nt-es-{{ n.email_status }}"
+                              {% if n.email_error %}
+                              title="{{ n.email_error }}"
+                              {% endif %}>
+                    {{ n.get_email_status_display }}</span></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <div class="nt-pager">
+            {% if page_obj.has_previous %}
+            <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}"
+               class="qp-btn qp-btn--ghost qp-btn--small">← Назад</a>
+            {% endif %}
+            <span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}
+            <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}"
+               class="qp-btn qp-btn--ghost qp-btn--small">Вперёд →</a>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% else %}
+        <p class="qp-empty">Вы пока ничего не отправляли.</p>
+        {% endif %}
+    </main>
+</div>

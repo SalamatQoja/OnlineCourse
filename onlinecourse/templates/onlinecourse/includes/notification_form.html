@@ -1,0 +1,67 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/quiz_pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/assignment_pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/notification_pages.css' %}">
+
+<div class="qp" style="width: 65%">
+    <main class="qp-container">
+        <nav class="qp-crumbs"><a href="{% url 'onlinecourse:notification_list' %}">Уведомления</a>
+            › <strong>{{ title }}</strong></nav>
+        <header class="lesson-list-title">
+            <img src="{% static 'images/result-logo.png' %}" width="24" height="22" alt="Уроки"
+                 style="margin-top: -15px">
+            <h2 style="color: #5a5959;font-size: 1.26em">{{ title }}</h2>
+        </header>
+
+        <form method="post" class="ap-form qp-card" id="notice-form" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+            <div class="ap-error">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <div class="ap-field">
+                <label><strong>{{ form.audience.label }}</strong></label>
+                <div class="nt-radios">
+                    {% for radio in form.audience %}
+                    <label class="nt-radio">{{ radio.tag }} <span>{{ radio.choice_label }}</span></label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="ap-field" data-audience="one">
+                <label for="{{ form.student.id_for_label }}">{{ form.student.label }}</label>
+                {{ form.student }}
+                {% if form.student.errors %}<span class="ap-error">{{ form.student.errors.0 }}</span>{% endif %}
+            </div>
+
+            <div class="ap-field" data-audience="course">
+                <label for="{{ form.course.id_for_label }}">{{ form.course.label }}</label>
+                {{ form.course }}
+                {% if form.course.errors %}<span class="ap-error">{{ form.course.errors.0 }}</span>{% endif %}
+            </div>
+
+            <div class="ap-field">
+                <label for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+                {{ form.title }}
+                {% if form.title.errors %}<span class="ap-error">{{ form.title.errors.0 }}</span>{% endif %}
+            </div>
+
+            <div class="ap-field">
+                <label for="{{ form.text.id_for_label }}">{{ form.text.label }}</label>
+                {{ form.text }}
+                {% if form.text.errors %}<span class="ap-error">{{ form.text.errors.0 }}</span>{% endif %}
+            </div>
+
+            <div class="ap-field">
+                <label>{{ form.send_email }} {{ form.send_email.label }}</label>
+                <small>Письмо уйдёт только тем, у кого указан e-mail. На сайте уведомление появится у всех.</small>
+            </div>
+
+            <div class="qp-footer">
+                <button type="submit" class="qp-btn">Отправить</button>
+                <a href="{% url 'onlinecourse:notification_list' %}" class="qp-btn qp-btn--ghost">Отмена</a>
+            </div>
+        </form>
+    </main>
+</div>
+<script src="{% static 'javascript/notification_form.js' %}"></script>

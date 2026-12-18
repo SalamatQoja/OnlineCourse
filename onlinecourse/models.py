@@ -183,7 +183,9 @@ class Enrollment(models.Model):
         Course, on_delete=models.CASCADE,
         related_name='enrollments', verbose_name='Курс'
     )
-    created = models.DateTimeField(auto_now_add=True, verbose_name='Дата записи')
+    created = models.DateTimeField(
+        auto_now_add=True, verbose_name='Дата записи'
+    )
     status = models.CharField(
         max_length=24, choices=Status.choices,
         default=Status.ACTIVE, verbose_name='Статус'
@@ -227,6 +229,7 @@ class LessonProgress(models.Model):
     completed_at = models.DateTimeField(
         null=True, blank=True, verbose_name='Дата завершения'
     )
+
     position_seconds = models.PositiveIntegerField(
         default=0, verbose_name='Последняя позиция (сек)'
     )
@@ -237,7 +240,7 @@ class LessonProgress(models.Model):
 
     class Meta:
         ordering = ['-created']
-        unique_together = ('student', 'lesson')
+        unique_together = ('student', 'lesson')  # одна запись на пару
         verbose_name = 'Прогресс урока'
         verbose_name_plural = 'Прогрессы уроков'
 
@@ -463,6 +466,7 @@ class QuizAttempt(models.Model):
         if not self.max_score:
             return 0
         return round(self.score * 100 / self.max_score, 1)
+        return round(self.score / self.max_score * 100, 1)
 
 
 class AttemptAnswer(models.Model):
@@ -642,11 +646,12 @@ class Review(models.Model):
         related_name='moderated_reviews', verbose_name='Проверил',
     )
     moderated_at = models.DateTimeField(null=True, blank=True, verbose_name='Проверено')
-    moderation_note = models.TextField(blank=True, verbose_name='Комментарий модератора')
+    moderation_note = models.TextField(blank=True, verbose_name='Комментарий модератора')  # причина блокировки
     teacher_reply = models.TextField(blank=True, validators=[MaxLengthValidator(1000)], verbose_name='Ответ учителя')
     replied_at = models.DateTimeField(null=True, blank=True, verbose_name='Ответ дан')
     is_flagged = models.BooleanField(default=False, verbose_name='Есть жалоба')
     flag_reason = models.TextField(blank=True, verbose_name='Причина жалобы')
+
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Создан')
     updated_at = models.DateTimeField(auto_now=True, verbose_name='Изменён')
 
@@ -665,6 +670,7 @@ class Review(models.Model):
     def __str__(self):
         return f"{self.student} → {self.course} ({self.rating}/5)"
 
+    # ----- звёзды -----
     @property
     def stars_on(self):
         return '★' * self.rating
@@ -730,6 +736,7 @@ class Certificate(models.Model):
         verbose_name = 'Сертификат'
         verbose_name_plural = 'Сертификаты'
         constraints = [
+            # один сертификат студенту за один курс
             models.UniqueConstraint(fields=['student', 'course'], name='one_certificate_per_student_course'),
         ]
 
@@ -743,7 +750,6 @@ class Certificate(models.Model):
 
     @staticmethod
     def generate_number():
-
         for _ in range(10):
             number = f"{timezone.now():%Y}-" + ''.join(secrets.choice(NUMBER_ALPHABET) for _ in range(8))
             if not Certificate.objects.filter(unique_number=number).exists():
@@ -763,32 +769,239 @@ class Certificate(models.Model):
 
     @property
     def is_stuck(self):
-
         return self.status == self.Status.PENDING and self.created_at < timezone.now() - STUCK_AFTER
 
     @property
     def file_name(self):
         return os.path.basename(self.file.name) if self.file else ''
 
-#
-# class Order(models.Model):
-#     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='orders',
-#                                 verbose_name='Студент')
-#     course = models.ForeignKey(Course, on_delete=models.SET_NULL, related_name='orders', verbose_name='Курс')
-#     title = models.CharField(max_length=250, verbose_name='Описание')
-#     order = models.IntegerField(blank=True, verbose_name='Заказ')
-#     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Создано')
-#
-#     class Meta:
-#         ordering = ['-created_at']
-#
-#     def __str__(self):
-#         return self.title
 
-# class Payment(models.Model):
-#     class Status(models.TextChoices):
-#         PENDING = 'pending','Ждут оплата'
-#         PAID = 'paid','Оплачено'
-#         FAILED = 'failed','неуспешный'
-#         REFUNDED = 'refunded','возвращен'
-#     summa = models
+ORDER_TTL = timedelta(minutes=30)
+
+
+class Order(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Ожидает оплаты'
+        PAID = 'paid', 'Оплачен'
+        FAILED = 'failed', 'Оплата не прошла'
+        REFUNDED = 'refunded', 'Возврат'
+        CANCELLED = 'cancelled', 'Отменён'
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                related_name='orders', verbose_name='Студент')
+    course = models.ForeignKey('Course', on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='orders', verbose_name='Курс')
+    course_title = models.CharField(max_length=250, verbose_name='Название курса')
+    amount = models.DecimalField(max_digits=12, decimal_places=2,
+                                 validators=[MinValueValidator(Decimal('0.01'))], verbose_name='Сумма')
+    currency = models.CharField(max_length=3, default='UZS', verbose_name='Валюта')
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING,
+                              db_index=True, verbose_name='Статус')
+    price_before_discount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'),
+                                                verbose_name='Цена до скидки')
+    discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'),
+                                          verbose_name='Скидка')
+    promo_code = models.ForeignKey('PromoCode', on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='orders', verbose_name='Промокод')
+    promo_code_text = models.CharField(max_length=50, blank=True, verbose_name='Промокод (снимок)')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Создан')
+    paid_at = models.DateTimeField(null=True, blank=True, verbose_name='Оплачен')
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Заказ'
+        verbose_name_plural = 'Заказы'
+        indexes = [models.Index(fields=['status', 'created_at'])]  # для автоотмены
+
+    def __str__(self):
+        return f'Заказ №{self.pk} — {self.course_title}'
+
+    @property
+    def expires_at(self):
+        return self.created_at + ORDER_TTL
+
+    @property
+    def is_expired(self):
+        return self.status == self.Status.PENDING and timezone.now() >= self.expires_at
+
+    def save(self, *args, **kwargs):
+        if self.promo_code_id:
+            self.amount = self.price_before_discount - self.discount_amount
+        else:
+            self.amount = self.price_before_discount
+        super().save(*args, **kwargs)
+
+
+class Payment(models.Model):
+    class Provider(models.TextChoices):
+        STUB = 'stub', 'Тестовая оплата'
+        STRIPE = 'stripe', 'Банковская карта (Stripe)'
+        PAYME = 'payme', 'Payme'
+        CLICK = 'click', 'Click'
+        UZUM = 'uzum', 'Uzum'
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Ожидает оплаты'
+        PAID = 'paid', 'Оплачен'
+        FAILED = 'failed', 'Не прошёл'
+        REFUNDED = 'refunded', 'Возврат'
+        CANCELLED = 'cancelled', 'Отменён'
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='payments', verbose_name='Заказ')
+    provider = models.CharField(max_length=10, choices=Provider.choices, verbose_name='Провайдер')
+    external_id = models.CharField(max_length=120, null=True, blank=True, verbose_name='Внешний ID')
+    provider_ref = models.CharField(max_length=120, blank=True, db_index=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='Сумма')
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING,
+                              db_index=True, verbose_name='Статус')
+    note = models.CharField(max_length=255, blank=True, verbose_name='Примечание')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Платёж'
+        verbose_name_plural = 'Платежи'
+        constraints = [
+            models.UniqueConstraint(fields=['provider', 'external_id'], name='uniq_payment_provider_external'),
+        ]
+
+    def __str__(self):
+        return f'Платёж №{self.pk} ({self.get_provider_display()}, {self.get_status_display()})'
+
+
+class PaymentEvent(models.Model):
+    provider = models.CharField(max_length=10)
+    event_id = models.CharField(max_length=120)
+    event_type = models.CharField(max_length=60, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['provider', 'event_id'], name='uniq_payment_event'),
+        ]
+
+    def __str__(self):
+        return f'{self.provider}:{self.event_id}'
+
+
+class PromoCode(models.Model):
+    class DiscountType(models.TextChoices):
+        PERCENT = 'percent', 'Процент (%)'
+        FIXED = 'fixed', 'Фиксированная сумма'
+
+    code = models.CharField(max_length=100, unique=True, db_index=True, verbose_name='Код')
+    discount_type = models.CharField(max_length=10, choices=DiscountType.choices, default=DiscountType.PERCENT,
+                                     verbose_name='Скидка')
+    discount_value = models.DecimalField(max_digits=10, decimal_places=2,
+                                         validators=[MinValueValidator(Decimal('0.01'))],
+                                         verbose_name='Размер скидки')
+    limit = models.PositiveIntegerField(
+        default=0,
+        verbose_name='Лимит использований (0 = без ограничений)',
+    )
+    valid_to = models.DateTimeField(verbose_name='Действует до', )
+    is_active = models.BooleanField(default=True, verbose_name='Активен', )
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name='promo_codes', verbose_name='Автор')
+    course = models.ForeignKey('Course', on_delete=models.CASCADE, null=True, blank=True,
+                               related_name='promo_codes', verbose_name='Курс (пусто = все курсы)')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Промокод'
+        verbose_name_plural = 'Промокоды'
+
+    def __str__(self):
+        value = f'{self.discount_value}%' if self.discount_type == self.DiscountType.PERCENT else f'{self.discount_value}'
+        return f'{self.code} ({value})'
+
+
+class PromoCodeUsage(models.Model):
+    promo_code = models.ForeignKey(PromoCode, on_delete=models.PROTECT, related_name='usages')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='promo_usages')
+    order = models.ForeignKey(
+        Order, on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='promo_usages', verbose_name='Заказ',
+    )
+    used_at = models.DateTimeField(auto_now_add=True, verbose_name='Когда использован')
+
+    class Meta:
+        ordering = ['-used_at']
+        verbose_name = 'Использование промокода'
+        verbose_name_plural = 'Использования промокодов'
+        constraints = [
+            models.UniqueConstraint(fields=['promo_code', 'user'], name='uniq_promo_user'), ]
+
+    def __str__(self):
+        return f"{self.promo_code.code} → {self.user.username}"
+
+
+class Notification(models.Model):
+    class Kind(models.TextChoices):
+        REGISTRATION = 'registration', 'Подтверждение регистрации'
+        PAYMENT = 'payment', 'Оплата'
+        SUBMISSION = 'submission', 'Проверка задания'
+        CERTIFICATE = 'certificate', 'Сертификат'
+        MODERATION = 'moderation', 'Решение модератора'
+        REMINDER = 'reminder', 'Напоминание'
+        MESSAGE = 'message', 'Сообщение от преподавателя'
+
+    class EmailStatus(models.TextChoices):
+        NONE = 'none', 'Только на сайте'
+        PENDING = 'pending', 'Ожидает отправки'
+        SENT = 'sent', 'Отправлено'
+        FAILED = 'failed', 'Ошибка отправки'
+
+    ICONS = {
+        'registration': '👋', 'payment': '💳', 'submission': '📝', 'certificate': '🏅',
+        'moderation': '🛡️', 'reminder': '⏰', 'message': '✉️',
+    }
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                             related_name='notifications', verbose_name='Получатель')
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='sent_notifications', verbose_name='Отправитель')
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.MESSAGE, db_index=True,
+                            verbose_name='Тип')
+    title = models.CharField(max_length=200, verbose_name='Заголовок')
+    text = models.TextField(blank=True, verbose_name='Текст')
+    url = models.CharField(max_length=300, blank=True, verbose_name='Ссылка')
+
+    is_read = models.BooleanField(default=False, verbose_name='Прочитано')
+    read_at = models.DateTimeField(null=True, blank=True)
+    email_status = models.CharField(max_length=10, choices=EmailStatus.choices, default=EmailStatus.NONE,
+                                    verbose_name='Письмо')
+    email_error = models.CharField(max_length=255, blank=True)
+    dedupe_key = models.CharField(max_length=120, null=True, blank=True, unique=True)
+
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Создано')
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Уведомление'
+        verbose_name_plural = 'Уведомления'
+        indexes = [models.Index(fields=['user', 'is_read'])]
+
+    def __str__(self):
+        return f'{self.get_kind_display()} → {self.user}: {self.title}'
+
+    @property
+    def icon(self):
+        return self.ICONS.get(self.kind, '🔔')
+
+    def mark_read(self):
+        if not self.is_read:
+            self.is_read = True
+            self.read_at = timezone.now()
+            self.save(update_fields=['is_read', 'read_at'])
+
+
+class AuditLog(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, verbose_name='Кто')
+    change_course = models.ForeignKey(Course, on_delete=models.SET_NULL, null=True, related_name='change_log',
+                                      verbose_name='Курс')
+    change_order = models.ForeignKey(Order, on_delete=models.SET_NULL, null=True, related_name='change_log',
+                                     verbose_name='Заказы')

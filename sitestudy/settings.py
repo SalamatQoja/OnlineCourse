@@ -24,6 +24,10 @@ SECRET_KEY = 'django-insecure-e(%t1@owvc==u$u6p4247m#lfl!86o)a*2!o09nuyujepncgd-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
+SITE_URL = 'http://127.0.0.1:8000'
+SITE_NAME = 'Онлайн-курсы'
+DEFAULT_FROM_EMAIL = 'Онлайн-курсы <no-reply@http://127.0.0.1:8000т>'
+
 ALLOWED_HOSTS = []
 
 # Application definition
@@ -141,5 +145,32 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 DEFAULT_USER_IMAGE = MEDIA_URL + 'users/person1.png'
 
-# EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 DEFAULT_FROM_EMAIL = 'noreply@sitestudy.local'
+
+PAYMENT_CURRENCY = 'UZS'  # для Stripe — валюта, которую поддерживает ваш аккаунт (например 'usd')
+PAYMENT_PROVIDERS_ENABLED = ['stub']  # в продакшене: ['stripe']
+PAYMENT_STUB_ENABLED = DEBUG  # заглушка работает только при DEBUG=True
+PAYMENT_WEBHOOK_SECRET = ''  # секрет HMAC для заглушки (пусто = SECRET_KEY)
+
+STRIPE_SECRET_KEY = 'sk_test_...'  # лучше из переменных окружения
+STRIPE_WEBHOOK_SECRET = 'whsec_...'  # из Stripe Dashboard → Webhooks (или stripe listen)
+
+NOTIFICATIONS_EMAIL_ASYNC = False
+
+TEMPLATES[0]['OPTIONS']['context_processors'] += [
+    'onlinecourse.context_processors.notifications_context',
+]
+
+# --- Celery ---
+CELERY_BROKER_URL = 'redis://localhost:6379/0'
+from celery.schedules import crontab
+
+CELERY_BEAT_SCHEDULE = {
+    'cancel-expired-orders': {
+        'task': 'onlinecourse.tasks.cancel_expired_orders_task',
+        'schedule': crontab(minute='*/5'),  # каждые 5 минут
+    },
+    'task': 'onlinecourse.tasks.send_inactivity_reminders_task',
+    'schedule': crontab(hour=10, minute=0),
+}

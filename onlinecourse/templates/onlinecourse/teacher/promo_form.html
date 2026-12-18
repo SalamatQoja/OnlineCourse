@@ -1,0 +1,89 @@
+{% extends "onlinecourse/teacher/layout.html" %}
+
+{% load static %}
+{% block teacher_content %}
+
+<div class="qp" style="width: 65%">
+    <main class="qp-container">
+        <nav class="qp-crumbs">
+            <a href="{% url 'onlinecourse:promo_list' %}">Промокоды</a>
+            › <strong>{{ title }}</strong>
+        </nav>
+        <header class="lesson-list-title">
+            <img src="{% static 'images/result-logo.png' %}" width="24" height="22" alt="Уроки"
+                 style="margin-top: -15px">
+            <h2 style="color: #5a5959;font-size: 1.26em">{{ title }}</h2>
+        </header>
+
+
+        <form method="post" class="ap-form qp-card" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+            <div class="ap-error">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <div class="ap-field">
+                <label for="{{ form.code.id_for_label }}">
+                    <img src="{% static 'images/code-logo.png' %}" width="20" height="15" alt="Уроки"
+                         style="margin-top: -15px">
+                    {{ form.code.label }}</label>
+                {{ form.code }}
+                {% if form.code.errors %}<span class="ap-error">
+            {{ form.code.errors.0 }}</span>
+                {% endif %}
+                <small>Латинские буквы и цифры. Регистр не важен: студент может писать маленькими.</small>
+            </div>
+
+            <div class="ap-field">
+                <label>{{ form.discount_type.label }}</label>
+                {{ form.discount_type }}
+                {% if form.discount_type.errors %}<span class="ap-error">
+            {{ form.discount_type.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div class="ap-field">
+                <label for="{{ form.discount_value.id_for_label }}">{{ form.discount_value.label }}</label>
+                {{ form.discount_value }}
+                {% if form.discount_value.errors %}<span class="ap-error">
+            {{ form.discount_value.errors.0 }}</span>
+                {% endif %}
+                <small>Процент: от 0.01 до 100. Фиксированная: сумма в валюте оплаты.</small>
+            </div>
+
+            <div class="ap-field">
+                <label for="{{ form.course.id_for_label }}">{{ form.course.label }}</label>
+                {{ form.course }}
+                {% if form.course.errors %}<span class="ap-error">
+            {{ form.course.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div class="ap-field">
+                <label for="{{ form.limit.id_for_label }}">{{ form.limit.label }}</label>
+                {{ form.limit }}
+                {% if form.limit.errors %}<span class="ap-error">{{ form.limit.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div class="ap-field">
+                <label for="{{ form.valid_to.id_for_label }}">{{ form.valid_to.label }}</label>
+                {{ form.valid_to }}
+                {% if form.valid_to.errors %}<span class="ap-error">
+            {{ form.valid_to.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div class="ap-field">
+                <label>{{ form.is_active }} {{ form.is_active.label }}</label>
+            </div>
+
+            <div class="qp-footer">
+                <button type="submit" class="qp-btn">Сохранить</button>
+                <a href="{% url 'onlinecourse:promo_list' %}" class="qp-btn qp-btn--ghost">Отмена</a>
+            </div>
+        </form>
+    </main>
+</div>
+
+{% endblock %}

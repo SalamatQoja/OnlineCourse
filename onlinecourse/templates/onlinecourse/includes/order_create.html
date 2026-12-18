@@ -1,0 +1,72 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/quiz_pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/assignment_pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/pay_pages.css' %}">
+
+{# Каждый тег {% ... %} должен лежать на ОДНОЙ строке #}
+<div class="qp">
+    <main class="qp-container">
+        <header class="lesson-list-title">
+            <img src="{% static 'images/result-logo.png' %}" width="24" height="22" alt="Уроки"
+                 style="margin-top: -10px">
+            <h2 style="color: #5a5959;font-size: 1.26em">Покупка курса</h2>
+        </header>
+
+
+        <div class="qp-card">
+            <h3>
+                <img src="{% static 'images/course-logo2.png' %}" width="24" height="22" alt="Уроки"
+                     style="margin-top: -10px">
+                {{ course.course_name }}</h3>
+            <p class="pay-price"><span id="pay-final">{{ price|floatformat:"-2" }}</span> {{ currency }}</p>
+            <p class="qa-meta" style="color: green">После оплаты вы будете записаны на курс автоматически.</p>
+        </div>
+
+        {% if pending_order %}
+        <p class="pay-note">
+            У вас уже есть неоплаченный заказ №{{ pending_order.pk }} на {{ pending_order.amount|floatformat:"-2" }} {{
+            pending_order.currency }}
+            {% if pending_order.promo_code_text %}(промокод {{ pending_order.promo_code_text }}, скидка {{
+            pending_order.discount_amount|floatformat:"-2" }}){% endif %}.
+            Он действует до {{ pending_order.expires_at|date:"H:i" }}. Введите другой промокод, чтобы пересчитать заказ.
+        </p>
+        {% endif %}
+
+        {% if form.provider.field.choices %}
+        <form method="post" class="ap-form qp-card" novalidate>
+            {% csrf_token %}
+
+            <div class="promo-box" id="promo-box" data-course="{{ course.slug }}"
+                 data-url="{% url 'onlinecourse:promo_check' %}" data-csrf="{{ csrf_token }}">
+                <label for="{{ form.promo_code.id_for_label }}"><strong style="color: green;margin-bottom: 10px">{{ form.promo_code.label }}</strong></label>
+                <div class="promo-row">
+                    {{ form.promo_code }}
+                    <button type="button" id="promo-apply" class="qp-btn qp-btn--ghost qp-btn--small">Применить</button>
+                </div>
+                <small id="promo-msg"></small>
+                {% if form.promo_code.errors %}
+                <span class="ap-error">{{ form.promo_code.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <label><strong>{{ form.provider.label }}</strong></label>
+            <div class="pay-providers">
+                {% for radio in form.provider %}
+                <label class="pay-provider">{{ radio.tag }} <span>{{ radio.choice_label }}</span></label>
+                {% endfor %}
+            </div>
+            {% if form.provider.errors %}
+            <span class="ap-error">{{ form.provider.errors.0 }}</span>
+            {% endif %}
+
+            <div class="qp-footer">
+                <button type="submit" class="qp-btn">Перейти к оплате</button>
+                <a href="{% url 'onlinecourse:my_payments' %}" class="qp-btn qp-btn--ghost">Отмена</a>
+            </div>
+        </form>
+        {% else %}
+        <p class="qp-empty">Способы оплаты не настроены. Обратитесь к администратору.</p>
+        {% endif %}
+    </main>
+</div>
+<script src="{% static 'javascript/promo_check.js' %}"></script>
