@@ -13,11 +13,11 @@ from django.urls import reverse
 
 
 class SignatureError(Exception):
-    ""
+    """Подпись webhook неверна — событие нельзя принимать."""
 
 
 class ProviderUnavailable(Exception):
-    ""
+    """Провайдер не включён в настройках."""
 
 
 @dataclass
@@ -28,6 +28,7 @@ class CheckoutSession:
 
 @dataclass
 class WebhookEvent:
+
     event_id: str
     type: str
     external_id: str = ''
@@ -57,10 +58,11 @@ class BaseProvider:
         raise NotImplementedError
 
     def cancel(self, payment):
-        """Необязательно: закрыть сессию у провайдера (при автоотмене)."""
+        ""
 
 
 class StubProvider(BaseProvider):
+
     code = 'stub'
     label = 'Тестовая оплата (без денег)'
 
@@ -112,7 +114,7 @@ class StripeProvider(BaseProvider):
             cancel_url=_abs(request, 'onlinecourse:payment_cancel', [order.pk]),
             client_reference_id=str(order.pk),
             metadata={'payment_id': str(payment.pk), 'order_id': str(order.pk)},
-            expires_at=int(time.time()) + 31 * 60,
+            expires_at=int(time.time()) + 31 * 60,  # Stripe не принимает меньше 30 минут
         )
         return CheckoutSession(external_id=session.id, url=session.url)
 
@@ -136,13 +138,14 @@ class StripeProvider(BaseProvider):
         payment_id = int(meta['payment_id']) if str(meta.get('payment_id', '')).isdigit() else None
 
         if etype in ('checkout.session.completed', 'checkout.session.async_payment_succeeded'):
+            # completed приходит и для способов с отложенной оплатой — тогда payment_status != 'paid'
             kind = 'paid' if obj.get('payment_status') == 'paid' else 'ignore'
         elif etype == 'checkout.session.async_payment_failed':
             kind = 'failed'
         elif etype == 'checkout.session.expired':
             kind = 'cancelled'
         elif etype == 'charge.refunded':
-            kind = 'refunded' if obj.get('refunded') else 'ignore'
+            kind = 'refunded' if obj.get('refunded') else 'ignore'  # частичный возврат не обрабатываем
         else:
             kind = 'ignore'
 
@@ -161,6 +164,7 @@ PROVIDERS = {cls.code: cls for cls in (StubProvider, StripeProvider)}
 
 def enabled_codes():
     codes = list(getattr(settings, 'PAYMENT_PROVIDERS_ENABLED', ['stub']))
+    # Заглушка = «оплатить бесплатно»: в боевом режиме её быть не должно
     if not getattr(settings, 'PAYMENT_STUB_ENABLED', settings.DEBUG):
         codes = [c for c in codes if c != 'stub']
     return [c for c in codes if c in PROVIDERS]

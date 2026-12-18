@@ -2,11 +2,17 @@ import json
 import re
 
 import markdown
+from django.contrib.auth.decorators import login_required
+from django.core import paginator
+from django.core.mail import message
 from django.core.paginator import Paginator
 from django.db import transaction, IntegrityError
-from django.db.models import Avg, Sum
-from django.http import HttpResponseNotFound, Http404, FileResponse, HttpResponseBadRequest
+from django.db.models import Model, Count, Q, Avg, Sum
+from django.http import HttpResponseNotFound, Http404, JsonResponse, FileResponse, HttpResponseBadRequest
+from django.shortcuts import render, get_object_or_404
+from pyexpat import model
 
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from pip._internal.utils import logging
@@ -18,12 +24,14 @@ from onlinecourse.forms import CourseForm, CategoryForm, ModuleForm, LessonForm,
 from onlinecourse.models import *
 from django.db.models import Count, Q, Prefetch
 
+from sitestudy.settings import PAYMENT_CURRENCY
+from users.decorators import role_required
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from users.decorators import role_required
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_POST, require_http_methods
 from users.models import User
 from .context_processors import get_role
 from .models import Course, Quiz, Question, Assignment
@@ -42,7 +50,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from onlinecourse.certificate_services import issue_certificate, regenerate_certificate
+from .templates.onlinecourse.certificate_services import issue_certificate, regenerate_certificate
 
 IN_PROGRESS = QuizAttempt.Status.IN_PROGRESS
 
@@ -762,7 +770,6 @@ def quiz_question(request, lesson_pk):
         )
         return redirect('onlinecourse:lesson_detail', pk=lesson.pk)
 
-    # 3) Quiz — создаём при первом вопросе
     quiz, created = Quiz.objects.get_or_create(
         lesson=lesson,
         defaults={'pass_score': 70, 'max_attempts': 0, 'time_limit_minutes': 0},
@@ -846,7 +853,6 @@ def quiz_detail(request, lesson_pk):
     )
     is_student = (role == 'student')
 
-    # черновики и курсы «на проверке» видят только автор и администратор
     if not is_owner and course.status != Course.Status.PUBLISHED:
         raise Http404
 
@@ -861,7 +867,6 @@ def quiz_detail(request, lesson_pk):
     }
 
     if is_student:
-        # студент НЕ видит вопросы до начала
         active = QuizAttempt.objects.filter(
             quiz=quiz, student=request.user,
             status=QuizAttempt.Status.IN_PROGRESS
@@ -884,7 +889,6 @@ def quiz_detail(request, lesson_pk):
             ).order_by('-score').first(),
         })
     else:
-        # учитель/админ видят все вопросы + кнопки
         questions = quiz.questions.prefetch_related('options')
         if is_owner:
             for q in questions:
@@ -933,20 +937,13 @@ def question_delete(request, question_pk):
         messages.success(request, f"Вопрос «{question.text[:50]}» удалён")
         return redirect('onlinecourse:quiz_detail', lesson_pk=lesson_pk)
 
-    # return render(request, 'onlinecourse/quiz/question_confirm_delete.html', {
-    #     'question': question,
-    #     'title': 'Удалить вопрос?',
-    # })
 
 
 @login_required
 @role_required(User.Roles.STUDENT)
 @require_http_methods(['GET', 'POST'])
 def quiz_attempt(request, quiz_pk):
-    """
-    POST — начать (или продолжить) попытку. GET — показать вопросы активной попытки.
-    GET сам попытку НЕ создаёт: случайное открытие страницы не запускает таймер.
-    """
+
     quiz = get_object_or_404(Quiz.objects.select_related('lesson__module__course'), pk=quiz_pk)
     course = quiz.lesson.module.course
 
@@ -970,8 +967,6 @@ def quiz_attempt(request, quiz_pk):
         messages.error(request, 'Время вышло: ответы не засчитаны.')
         return redirect('onlinecourse:my_attempts')
 
-    # В шаблоне НЕЛЬЗЯ выводить option.is_correct — студент увидит ответы в HTML.
-    # Имена полей: name="q_{{ question.pk }}", value="{{ option.pk }}".
     questions = quiz.questions.prefetch_related('options')
 
     return render_by_role(request, 'quiz_attempt', {
@@ -979,7 +974,7 @@ def quiz_attempt(request, quiz_pk):
         'attempt': attempt,
         'attempt_number': attempts_used(quiz, request.user) + 1,
         'questions': questions,
-        'seconds_left': attempt.seconds_left(),  # для таймера; сервер всё равно проверит время сам
+        'seconds_left': attempt.seconds_left(),
         'title': quiz.lesson.name,
     })
 
@@ -994,7 +989,7 @@ def quiz_attempt_submit(request, attempt_pk):
         messages.info(request, 'Эта попытка уже завершена.')
         return redirect('onlinecourse:my_attempts')
 
-    attempt = finish_attempt(attempt, request.POST)  # проверка, баллы, оценка, время — на сервере
+    attempt = finish_attempt(attempt, request.POST)
 
     if attempt.status == QuizAttempt.Status.EXPIRED:
         messages.error(request, 'Время вышло: ответы не засчитаны.')
@@ -1012,17 +1007,14 @@ def my_attempts(request):
         .filter(student=request.user)
         .select_related('quiz__lesson__module__course')
     )
-    # 1. все попытки по возрастанию
     attempts = list(base_qs.order_by('started_at'))
 
-    # 2. лениво закрываем просроченные — ДО всего остального
     stale = [a for a in attempts if a.is_overdue]
     if stale:
         for a in stale:
             finish_attempt(a, expire=True)
-        attempts = list(base_qs.order_by('started_at'))  # перечитываем
+        attempts = list(base_qs.order_by('started_at'))
 
-    # 3. нумерация, attempts_left, can_retry, is_latest — по всему списку
     numbers, finished, latest = {}, {}, {}
     for a in attempts:
         numbers[a.quiz_id] = numbers.get(a.quiz_id, 0) + 1
@@ -1059,7 +1051,6 @@ def my_attempts(request):
 
 @login_required
 def quiz_results(request, quiz_pk):
-    """Кто и как сдал квиз: список всех попыток студентов."""
     quiz = get_object_or_404(Quiz.objects.select_related('lesson__module__course'), pk=quiz_pk)
     course = quiz.lesson.module.course
     role = get_role(request.user)
@@ -1070,8 +1061,6 @@ def quiz_results(request, quiz_pk):
         close_if_overdue(stale)
 
     attempts = list(quiz.attempts.select_related('student').order_by('-started_at'))
-
-    # номер попытки у каждого студента: 1, 2, 3 ...
     counters = {}
     for a in sorted(attempts, key=lambda x: x.started_at):
         counters[a.student_id] = counters.get(a.student_id, 0) + 1
@@ -1122,8 +1111,6 @@ def attempt_answer_list(request, attempt_pk):
         .prefetch_related('selected_options', 'question__options')
     )
 
-    # Правильные ответы: учителю и администратору — всегда. Студенту — когда попытка
-    # завершена и попыток больше не осталось (или лимита нет).
     if is_owner:
         show_correct = True
     else:
@@ -1191,14 +1178,14 @@ def assignment_list(request):
 def assignment_create(request, lesson_pk):
     lesson = get_object_or_404(
         Lesson.objects.select_related('module__course'),
-        pk=lesson_pk, module__course__author=request.user,  # только свой урок
+        pk=lesson_pk, module__course__author=request.user,
     )
 
     if request.method == 'POST':
         form = AssignmentForm(request.POST)
         if form.is_valid():
             assignment = form.save(commit=False)
-            assignment.lesson = lesson  # created_at проставится автоматически
+            assignment.lesson = lesson
             assignment.save()
             messages.success(request, f"Задание «{assignment.title}» создано")
             return redirect('onlinecourse:assignment_list', )
@@ -1241,12 +1228,11 @@ def assignment_delete(request, assignment_pk):
         Assignment, pk=assignment_pk, lesson__module__course__author=request.user,
     )
     title = assignment.title
-    assignment.delete()  # ответы студентов удалятся каскадом
+    assignment.delete()
     messages.success(request, f"Задание «{title}» удалено")
     return redirect('onlinecourse:assignment_list')
 
 
-# ----------------------------------------------------------------- страница задания (по ролям)
 
 @login_required
 def assignment_view(request, assignment_pk):
@@ -1257,7 +1243,6 @@ def assignment_view(request, assignment_pk):
     course = lesson.module.course
     role = get_role(request.user)
 
-    # ---- учитель-автор / администратор: задание + кто сдал + кто не сдал ----
     if _can_manage(request.user, course):
         submissions = list(assignment.submissions.select_related('student').order_by('-submitted_at'))
         submitted_ids = {s.student_id for s in submissions}
@@ -1279,7 +1264,6 @@ def assignment_view(request, assignment_pk):
             'title': assignment.title,
         })
 
-    # ---- студент: задание + его собственный ответ ----
     if role == 'student':
         if course.status != Course.Status.PUBLISHED or not _enrolled(request.user, course):
             raise Http404
@@ -1291,10 +1275,8 @@ def assignment_view(request, assignment_pk):
             'title': assignment.title,
         })
 
-    raise Http404  # чужой учитель и все остальные
+    raise Http404
 
-
-# ----------------------------------------------------------------- студент: сдать / изменить ответ
 
 @login_required
 @role_required(User.Roles.STUDENT)
@@ -1311,7 +1293,6 @@ def submission_edit(request, assignment_pk):
         messages.error(request, 'Сдача этого задания сейчас закрыта.')
         return redirect('onlinecourse:assignment_view', assignment_pk=assignment.pk)
 
-    # assignment и student задаём на сервере — из формы их взять нельзя (иначе подмена)
     instance = submission or Submission(assignment=assignment, student=request.user)
 
     if request.method == 'POST':
@@ -1319,8 +1300,8 @@ def submission_edit(request, assignment_pk):
         if form.is_valid():
             answer = form.save(commit=False)
             answer.status = S.SUBMITTED
-            answer.submitted_at = timezone.now()  # момент сдачи (и пересдачи)
-            answer.grade = None  # при пересдаче прошлая оценка сбрасывается
+            answer.submitted_at = timezone.now()
+            answer.grade = None
             answer.graded_at = None
             answer.graded_by = None
             try:
@@ -1354,7 +1335,7 @@ def submission_grade(request, submission_pk):
 
     if request.method == 'POST':
         form = GradeForm(request.POST, instance=submission)
-        action = request.POST.get('action', 'grade')  # grade — оценить, return — вернуть на доработку
+        action = request.POST.get('action', 'grade')
 
         if form.is_valid():
             grade = form.cleaned_data['grade']
@@ -1384,7 +1365,6 @@ def submission_grade(request, submission_pk):
     })
 
 
-# ----------------------------------------------------------------- студент: мои задания
 
 STATE_LABELS = {
     'missing': 'Не сдано',
@@ -1476,8 +1456,8 @@ def review_list(request):
 
     stats = reviews.aggregate(
         total=Count('pk'),
-        avg=Avg('rating', filter=Q(status=RS.PUBLISHED)),  # средняя — только по опубликованным
-        unanswered=Count('pk', filter=Q(status=RS.PUBLISHED, teacher_reply='')),  # без ответа учителя
+        avg=Avg('rating', filter=Q(status=RS.PUBLISHED)),
+        unanswered=Count('pk', filter=Q(status=RS.PUBLISHED, teacher_reply='')),
         flagged=Count('pk', filter=Q(is_flagged=True)),
     )
     stats['avg'] = round(stats['avg'], 1) if stats['avg'] else 0
@@ -1665,7 +1645,6 @@ ELIGIBLE_ENROLLMENT_STATUSES = ('completed',)
 NUMBER_RE = re.compile(r'^[A-Z0-9-]{4,32}$')
 
 
-# ----------------------------------------------------------------- помощники
 
 def _base_url(request):
     return getattr(settings, 'SITE_URL', None) or request.build_absolute_uri('/')
@@ -1939,15 +1918,13 @@ def order_create(request, course_slug):
         messages.info(request, 'Вы уже записаны на этот курс.')
         return redirect('onlinecourse:my_payments')
 
-    # form = OrderCreateForm(request.POST or None,)
     form = OrderCreateForm(request.POST or None, user=request.user, course=course)
 
     if request.method == 'POST' and form.is_valid():
-        promo = form.cleaned_data.get('promo_code')  # объект PromoCode или None
+        promo = form.cleaned_data.get('promo_code')
         try:
-            # скидку и итоговую сумму считает СЕРВИС, view ничего не вычисляет
             order, _ = create_order(request.user, course, promo=promo)
-            if order.amount <= 0:  # скидка 100%: платить нечего
+            if order.amount <= 0:
                 complete_free_order(order)
                 messages.success(request, 'Курс получен по промокоду. Вы записаны.')
                 return redirect('onlinecourse:payment_success', order_pk=order.pk)
@@ -1955,32 +1932,8 @@ def order_create(request, course_slug):
         except PurchaseError as exc:
             messages.error(request, str(exc))
         else:
-            return redirect(pay_url)  # на страницу оплаты провайдера
+            return redirect(pay_url)
 
-    # if request.method == 'POST' and form.is_valid():
-    #     promo = form.cleaned_data.get('promo_code')
-    #     final_price = price
-    #
-    #     if promo:
-    #         final_price = promo.apply(price)
-    #         discount = price - final_price
-    #     else:
-    #         discount = Decimal('0.00')
-    #
-    #     try:
-    #         order, _ = create_order(
-    #             request.user, course,
-    #             price_before_discount=price,
-    #             discount_amount=discount,
-    #             promo_code=promo,
-    #         )
-    #         payment, pay_url = start_payment(
-    #             order, form.cleaned_data['provider'], request
-    #         )
-    #     except PurchaseError as exc:
-    #         messages.error(request, str(exc))
-    #     else:
-    #         return redirect(pay_url)
 
     pending_order = Order.objects.filter(
         student=request.user, course=course,
@@ -2026,7 +1979,6 @@ def payment_cancel(request, order_pk):
 @login_required
 @role_required(User.Roles.STUDENT)
 def payment_status(request, order_pk):
-    """JSON для опроса со страницы success: ждём, пока придёт webhook."""
     order = get_object_or_404(Order, pk=order_pk, student=request.user)
     return JsonResponse({'status': order.status})
 
@@ -2103,7 +2055,7 @@ def payment_detail(request, payment_pk):
     })
 
 
-@csrf_exempt  # провайдер — не браузер и CSRF-токена у него нет; защита — ПОДПИСЬ
+@csrf_exempt
 @require_POST
 def payment_webhook(request, provider_code):
     try:
@@ -2111,21 +2063,19 @@ def payment_webhook(request, provider_code):
     except ProviderUnavailable:
         raise Http404
     try:
-        event = provider.parse_webhook(request)  # 1) проверка подписи
+        event = provider.parse_webhook(request)
     except SignatureError:
         log.warning('Webhook %s: bad signature', provider_code)
         return HttpResponseBadRequest('invalid signature')
     if event.type == 'ignore':
         return HttpResponse('ignored')
-    result = apply_event(provider.code, event)  # 2) идемпотентная обработка
-    # Ошибка внутри apply_event → 500 → провайдер повторит доставку. Дубликат → 200.
+    result = apply_event(provider.code, event)
     return JsonResponse({'result': result})
 
 
 @login_required
 @role_required(User.Roles.STUDENT)
 def payment_stub_checkout(request, payment_pk):
-    """Страница «банка» для разработки. В продакшене (stub выключен) — 404."""
     if 'stub' not in enabled_codes():
         raise Http404
     payment = get_object_or_404(Payment.objects.select_related('order'),
@@ -2136,7 +2086,6 @@ def payment_stub_checkout(request, payment_pk):
     if request.method == 'POST':
         action = request.POST.get('action')
         if action in ('pay', 'fail'):
-            # то же самое, что сделал бы настоящий webhook
             apply_event('stub', WebhookEvent(
                 event_id=f'stub_evt_{payment.external_id}_{action}',
                 type='paid' if action == 'pay' else 'failed',
@@ -2152,7 +2101,6 @@ def payment_stub_checkout(request, payment_pk):
 
 
 def _promos_manageable(user):
-    """админ — все промокоды; учитель — только СВОИ (чужой = 404)."""
     if get_role(user) == 'admin':
         return PromoCode.objects.all()
     return PromoCode.objects.filter(owner=user)
@@ -2196,7 +2144,7 @@ def promo_update(request, promo_code_pk):
     if request.method == 'POST' and form.is_valid():
         form.save()
         messages.success(request, 'Промокод обновлён.')
-        return redirect('onlinecourse:promo_list')  # ← return и без лишних аргументов
+        return redirect('onlinecourse:promo_list')
     return render_by_role(request, 'promo_form', {
         'form': form, 'promo_code': promo, 'title': 'Редактировать промокод', 'is_edit': True,
     })
@@ -2204,11 +2152,10 @@ def promo_update(request, promo_code_pk):
 
 @login_required
 @role_required(User.Roles.TEACHER, User.Roles.ADMIN)
-@require_POST  # удаление — только POST
+@require_POST
 def promo_delete(request, promo_code_pk):
     promo = get_object_or_404(_promos_manageable(request.user), pk=promo_code_pk)
     if promo.usages.exists():
-        # использованный код стирать нельзя: это история скидок в заказах. Просто выключаем.
         promo.is_active = False
         promo.save(update_fields=['is_active'])
         messages.info(request, f'Промокод «{promo.code}» уже использовался — он отключён, а не удалён.')
@@ -2223,7 +2170,6 @@ def promo_delete(request, promo_code_pk):
 @role_required(User.Roles.STUDENT)
 @require_POST
 def promo_check(request):
-    """AJAX из формы покупки: показывает скидку. Только подсказка — итог всё равно считает create_order."""
     if too_many_attempts(request.user):
         return JsonResponse({'ok': False, 'error': 'Слишком много попыток. Подождите несколько минут.'}, status=429)
     course = get_object_or_404(Course, slug=request.POST.get('course_slug', ''), status=Course.Status.PUBLISHED)
@@ -2241,12 +2187,10 @@ def promo_check(request):
 
 
 def _own(user):
-    """Свои уведомления. Чужое уведомление нельзя открыть даже по прямой ссылке (404)."""
     return Notification.objects.filter(user=user)
 
 
 def _safe_redirect(request, target, fallback='onlinecourse:notification_list'):
-    """Редирект только на свой сайт (защита от open redirect)."""
     if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()},
                                                   require_https=request.is_secure()):
         return redirect(target)
@@ -2255,7 +2199,6 @@ def _safe_redirect(request, target, fallback='onlinecourse:notification_list'):
 
 @login_required
 def notification_list(request):
-    """Одна страница для всех трёх ролей: каждый видит ТОЛЬКО свои уведомления."""
     notifications = _own(request.user)
     flt = request.GET.get('filter', 'all')
     kind = request.GET.get('kind', '')
@@ -2277,7 +2220,6 @@ def notification_list(request):
 
 @login_required
 def notification_open(request, notification_pk):
-    """Клик по уведомлению: отмечаем прочитанным и ведём на связанную страницу."""
     notification = get_object_or_404(_own(request.user), pk=notification_pk)
     notification.mark_read()
     return _safe_redirect(request, notification.url)
@@ -2307,7 +2249,6 @@ def notification_delete(request, notification_pk):
 
 @login_required
 def notification_unread_count(request):
-    """Лёгкий JSON для колокольчика (опрос раз в 30 секунд). Один COUNT по индексу (user, is_read)."""
     return JsonResponse({'count': unread_count(request.user)})
 
 
@@ -2331,7 +2272,6 @@ def notification_send(request):
 @login_required
 @role_required(User.Roles.TEACHER, User.Roles.ADMIN)
 def notification_sent(request):
-    """Журнал ручных сообщений: учитель видит свои, админ — все. Видно, дошло ли письмо."""
     sent = Notification.objects.filter(kind=Notification.Kind.MESSAGE).select_related('user', 'sender')
     if get_role(request.user) != 'admin':
         sent = sent.filter(sender=request.user)
@@ -2348,7 +2288,6 @@ def notification_sent(request):
 
 
 def email_confirm(request, token):
-    """Ссылка из письма. Вход не нужен: человек может открыть письмо на другом устройстве."""
     user = read_confirm_token(token)
     if user is None:
         messages.error(request, 'Ссылка недействительна или устарела.')

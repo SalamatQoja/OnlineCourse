@@ -11,7 +11,9 @@ class AttemptNotAllowed(Exception):
     ""
 
 
+
 def check_options(question_type, items):
+
     items = [(t, c) for t, c in items if t and str(t).strip()]
     correct = sum(1 for _, c in items if c)
 
@@ -32,6 +34,7 @@ def validate_options(question_type, rows):
     return check_options(question_type, items)
 
 
+
 def attempts_used(quiz, student):
     return QuizAttempt.objects.filter(quiz=quiz, student=student, status__in=FINISHED).count()
 
@@ -47,6 +50,7 @@ def normalize(text):
 
 
 def grade_question(question, post):
+
     key = f'q_{question.pk}'
     options = list(question.options.all())
 
@@ -67,6 +71,7 @@ def grade_question(question, post):
 
 
 def finish_attempt(attempt, post=None, *, expire=False):
+
     post = post if post is not None else QueryDict()
 
     with transaction.atomic():
@@ -97,6 +102,7 @@ def finish_attempt(attempt, post=None, *, expire=False):
         attempt.grade = 2 if overdue else quiz.grade_for(score, max_score)
         attempt.passed = (not overdue) and attempt.grade >= 3
         attempt.status = QuizAttempt.Status.EXPIRED if overdue else QuizAttempt.Status.COMPLETED
+        # для просроченной попытки «окончанием» считаем момент, когда время истекло
         attempt.completed_at = (attempt.deadline if overdue and attempt.deadline else timezone.now())
         attempt.save()
         return attempt
@@ -117,7 +123,7 @@ def start_attempt(quiz, student):
         ).first()
         if active:
             if not active.is_overdue:
-                return active  # продолжаем незавершённую попытку
+                return active
             finish_attempt(active, expire=True)
 
         if not quiz.questions.exists():

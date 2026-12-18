@@ -1,3 +1,4 @@
+# onlinecourse/notification_services.py — вся логика уведомлений (views и сигналы остаются тонкими)
 import logging
 from datetime import timedelta
 
@@ -94,7 +95,7 @@ def send_email_now(notification_id, raise_errors=False):
             'action_url': _abs_url(n.url), 'action_label': ACTION_LABELS.get(n.kind, 'Открыть'),
             'user': n.user,
         }
-        subject = ' '.join(n.title.split())[:150]
+        subject = ' '.join(n.title.split())[:150]  # без переводов строк (защита заголовков)
         message = EmailMultiAlternatives(
             subject, render_to_string('emails/notification.txt', context),
             getattr(settings, 'DEFAULT_FROM_EMAIL', None), [n.user.email],

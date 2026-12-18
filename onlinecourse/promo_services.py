@@ -6,12 +6,12 @@ from django.utils import timezone
 from .models import PromoCode, PromoCodeUsage
 
 CENT = Decimal('0.01')
-MAX_FAILED_ATTEMPTS = 10
-ATTEMPT_WINDOW = 10 * 60
+MAX_FAILED_ATTEMPTS = 10  #
+ATTEMPT_WINDOW = 10 * 60  # за 10 минут
 
 
 class PromoError(Exception):
-    """Понятная пользователю причина отказа."""
+    ""
 
 
 STATE_LABELS = {
@@ -42,6 +42,7 @@ def promo_state(promo, used=None, now=None):
 
 
 def check_promo(promo, user, course, ignore_order=None):
+
     usages = promo.usages.all()
     if ignore_order is not None:
         usages = usages.exclude(order=ignore_order)

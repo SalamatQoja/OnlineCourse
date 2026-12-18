@@ -15,7 +15,7 @@ def send_notification_email_task(self, notification_id):
         send_email_now(notification_id, raise_errors=True)
     except Exception as exc:
         if self.request.retries >= self.max_retries:
-            return
+            return    # статус уже FAILED, ошибка видна в журнале отправленных
         raise self.retry(exc=exc, countdown=60 * 2 ** self.request.retries)
 
 
